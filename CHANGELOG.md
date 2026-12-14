@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.0.1
+- No gameplay changes: plays exactly like 3.0.0.
+- New mod page and README, with a screenshot of the in-game Difficulty Scaling tab.
+- The full changelog now lives in CHANGELOG.md.
+
 ## v3.0.0
 - **Difficulty Scaling is difficulty scaling again.** Always Backstab, Blood Moon and Master Mode moved to their own mod, [AI Limit Reforge](https://github.com/CyrixJD115/AI-Limit_Reforge_Mod), together with its new Death Penalty, Hardcore Lives, Enemy Randomizer and Blood Moon Night. Reforge takes over your settings and save data automatically.
 - The Difficulty Scaling tab in Settings is a single page again: on/off, preset, the eight sliders and Debug Logging.
