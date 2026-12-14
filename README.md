@@ -12,12 +12,15 @@ It is built from **modules** you switch on and off individually (like Elden Ring
 | **Always Backstab** | Elden Ring style backstabs: any normal enemy, any time, from behind. Never bosses | off |
 | **Blood Moon** | Killed enemies stay dead through rests and deaths until the Blood Moon rises (Breath of the Wild / Tears of the Kingdom) | off |
 | **Master Mode** | Enemies regenerate health when you leave them alone (Breath of the Wild Master Mode) | off |
+| **Death Penalty** | Dying costs extra crystals and max HP until you rest, and brings the Blood Moon closer | off |
+| **Hardcore Lives** | A limited number of lives per save; bosses give one back. Out of lives = run over | off |
+| **Enemy Randomizer** | Every enemy rolls its own damage and toughness; some are Champions | off |
 
 ## In-Game Menu (v2.0)
 
 Open **Settings** (title screen or pause menu). There is a new **Difficulty Scaling** tab above *Quit Game*. It is a native page of the game's menu, so it works with mouse, keyboard and controller like the other tabs.
 
-The first row, **Section**, switches between sub-pages (left / right on that row):
+Clicking it swaps the tab column for the mod's own sections (and a **Back** button to return to the game's tabs). Pick a section to edit its rows:
 
 | Section | Rows |
 |---|---|
@@ -26,9 +29,11 @@ The first row, **Section**, switches between sub-pages (left / right on that row
 | Backstab | Always Backstab on/off, Include Elite Enemies, Ignore No-Backstab Flag, Large Enemies (Experimental), Backstab Range, Backstab Angle |
 | Blood Moon | Blood Moon on/off, Blood Moon Interval, Blood Moon Night, Night Enemy Damage, Status (fallen enemies, minutes to the next moon), Raise Blood Moon |
 | Master Mode | Master Mode on/off, Regen Delay, Regen Speed, Bosses Regenerate |
+| Challenge | Death Penalty on/off, Extra Crystal Loss, Max HP Loss per Death, Blood Moon Closer, Hardcore Lives on/off, Lives, Bosses Grant a Life, Status (lives left, max HP lost), Restore Lives |
+| Randomizer | Enemy Randomizer on/off, Stat Variation, Champion Chance, Champion Strength, Randomize Bosses |
 | General | Notifications, Test Notification, Debug Logging |
 
-- The menu's description line at the bottom explains whichever row is selected.
+- A box under the rows explains whichever row is selected.
 - Changes apply **immediately**, mid-fight included, and are saved to `UserData/DifficultyScaling.toml` automatically.
 - Moving a slider while a built-in preset is selected copies that preset into **Custom** first, so the built-in presets never change.
 - The game's **Restore to Default Settings** button resets the current section only (on Difficulty: the current preset; Custom resets to vanilla values).
@@ -98,6 +103,21 @@ night_damage = 0.25
 [master_mode]
 delay_seconds = 6.0
 regen_percent = 0.02
+bosses = false
+
+[death_penalty]
+crystal_loss = 0.25
+max_hp_loss = 0.1
+blood_moon_minutes = 5.0
+
+[hardcore]
+lives = 3.0
+boss_lives = true
+
+[randomizer]
+variation = 0.25
+champion_chance = 0.1
+champion_power = 0.5
 bosses = false
 
 [ui]
@@ -172,7 +192,34 @@ Like Breath of the Wild / Tears of the Kingdom: enemies you kill **stay dead** w
 
 Like Breath of the Wild's Master Mode: an enemy that hasn't been hurt for **Regen Delay** seconds heals **Regen Speed** percent of its max HP per second until it is full again. Keep up the pressure. Bosses only regenerate with **Bosses Regenerate** on.
 
+## Death Penalty
+
+Dying hurts more. All three parts can be set to Off on their own:
+
+- **Extra Crystal Loss** (25%): this share of the crystals you carry is lost on death, on top of what the game itself takes.
+- **Max HP Loss per Death** (10%): every death lowers your max HP, down to half. **Resting at a save point** restores it (a message says so).
+- **Blood Moon Closer** (5 min): with Blood Moon on, every death brings the next Blood Moon this much closer.
+
+## Hardcore Lives
+
+Each save gets **Lives** (3). Every death costs one, and a message tells you how many are left. When the last one goes, the run is over: you're returned to the title screen, and loading that save sends you back again while the module is on.
+
+- **Bosses Grant a Life**: defeating a boss or mini-boss gives one lost life back.
+- **Nothing is ever deleted.** To keep playing a finished run, raise **Lives**, turn the module off, or use **Challenge > Restore Lives** in game.
+- Deaths are counted the moment you die (quitting from the death screen doesn't undo them), per save slot and NG+ cycle, in `UserData/DifficultyScaling.state`.
+
+## Enemy Randomizer
+
+Every enemy rolls its own **damage** (how hard it hits you) and **toughness** (how much damage it takes to bring down), up to **Stat Variation** (±25%) either way. **Champion Chance** (10%) of enemies become Champions with **Champion Strength** (+50%) more of both, announced with a message the first time you trade blows. Enemies roll again when they respawn (rest, death, area change). Bosses only roll with **Randomize Bosses**, and never become Champions.
+
 ## Changelog
+
+**Unreleased**
+- New **Death Penalty** module: extra crystal loss, max HP loss until you rest, deaths bring the Blood Moon closer.
+- New **Hardcore Lives** module: limited lives per save, bosses restore one, the run ends when they're gone (nothing is deleted).
+- New **Enemy Randomizer** module: per-enemy damage and toughness, Champions.
+- New **Blood Moon Night**: enemies hit harder for a few minutes after the Blood Moon rises.
+- Menu: new **Challenge** and **Randomizer** sections.
 
 **v2.0.0**
 - One config file: `UserData/DifficultyScaling.toml` replaces the `DifficultyScaling_cfg/` folder (imported automatically). Built-in presets are part of the mod; the file holds your choice, Custom values and options.

@@ -55,6 +55,18 @@ internal static class BloodMoon
 
     private static long Id(int level, int actor) => ((long)level << 32) | (uint)actor;
 
+    public static void MarkDirty() => _dirty = true;
+
+    /// <summary>Bring the next Blood Moon closer by <paramref name="seconds"/> of play time (Death Penalty).</summary>
+    public static void Advance(float seconds)
+    {
+        if (!Settings.BloodMoonModule.Enabled || seconds <= 0f) return;
+        RefreshKey(force: true);
+        if (_cur == null) return;
+        _cur.Elapsed += seconds;
+        _dirty = true;
+    }
+
     public static int KillCount => _cur?.Kills.Count ?? 0;
     public static float MinutesLeft => _cur == null ? Settings.BloodMoonInterval : Math.Max(0f, Settings.BloodMoonInterval - _cur.Elapsed / 60f);
 
@@ -99,6 +111,7 @@ internal static class BloodMoon
 
     private static void DeadPostfix(MonsterDeadState __instance)
     {
+        try { Challenge.OnMonsterDead(__instance?._Owner); } catch { }   // this hook is shared: one hook per game method
         if (!Settings.BloodMoonModule.Enabled) return;
         try
         {
@@ -127,8 +140,11 @@ internal static class BloodMoon
         }
     }
 
-    private static void ResetScenePostfix()
+    private static void ResetScenePostfix(bool isDead)
     {
+        // Shared hook: the area reset (rest or death respawn) also matters to other modules.
+        Randomizer.Clear();
+        try { Challenge.OnResetScene(isDead); } catch { }
         if (!_pendingReturnNotice || !Settings.BloodMoonModule.Enabled) return;
         _pendingReturnNotice = false;
         Notify.Show("The Blood Moon has passed. Fallen enemies have returned.");
@@ -197,24 +213,7 @@ internal static class BloodMoon
     /// </summary>
     private static void RefreshKey(bool force)
     {
-        string key = null;
-        try
-        {
-            var archive = PlayerSys.Instance?.Archive;
-            if (archive != null)
-            {
-                int slot = -1;
-                var mgr = ArchiveManager.Instance;
-                int count = mgr?.GetArchiveDataCount() ?? 0;
-                for (int i = 0; i < count; i++)
-                {
-                    var a = mgr.GetArchiveDataByIndex(i);
-                    if (a != null && a.Pointer == archive.Pointer) { slot = i; break; }
-                }
-                key = $"slot{(slot < 0 ? "?" : slot.ToString(CultureInfo.InvariantCulture))}_ng{archive.NewGameCount}";
-            }
-        }
-        catch { }
+        string key = SaveSlot.Key(force: true);
         if (key == null) { if (force) { _cur = null; _curKey = null; } return; }
         if (key == _curKey && _cur != null) return;
         _curKey = key;
@@ -235,6 +234,7 @@ internal static class BloodMoon
                 if (line.Length == 0 || line.StartsWith("#")) continue;
                 var parts = line.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
                 if (parts.Length < 2) continue;
+                if (SaveSlot.ReadLine(parts[0], parts[1])) continue; // per-save numbers (lives, deaths, ...)
                 var l = new Ledger();
                 float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out l.Elapsed);
                 if (parts.Length > 2)
@@ -256,11 +256,12 @@ internal static class BloodMoon
         try
         {
             var sb = new StringBuilder();
-            sb.AppendLine("# Difficulty Scaling mod data (not settings): Blood Moon kill lists per save slot.");
-            sb.AppendLine("# Safe to delete: every fallen enemy comes back.");
+            sb.AppendLine("# Difficulty Scaling mod data (not settings), per save slot: Blood Moon kill lists,");
+            sb.AppendLine("# Hardcore deaths and Death Penalty state. Safe to delete: everything starts fresh.");
             foreach (var (key, l) in _ledgers)
                 sb.AppendLine($"{key} {l.Elapsed.ToString("0", CultureInfo.InvariantCulture)} " +
                               string.Join(",", l.Kills.Select(k => $"{(int)(k >> 32)}:{(int)(k & 0xffffffff)}")));
+            SaveSlot.Write(sb);
             TomlConfig.WriteAtomic(_path, sb.ToString());
         }
         catch (Exception ex) { MelonLogger.Warning($"{Settings.LOG} Could not save {_path}: {ex.Message}"); }

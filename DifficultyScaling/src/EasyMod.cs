@@ -46,6 +46,7 @@ public class ModMain : MelonMod
         Install("damage scaling", Scaling.Install);
         Install("backstab", Backstab.Install);
         Install("blood moon", () => BloodMoon.Install(MelonEnvironment.UserDataDirectory));
+        Install("challenge", Challenge.Install);
         Install("settings tab", SettingsTab.Install);
         Patcher.Summary();
         _noUpdate = Settings.IsDisabled("update");
@@ -74,6 +75,8 @@ public class ModMain : MelonMod
                 LiveState.Tick();
                 BloodMoon.Tick();
                 MasterMode.Tick();
+                Challenge.Tick();
+                Randomizer.Tick();
                 Notify.Tick();
                 SettingsTab.Tick();
             }

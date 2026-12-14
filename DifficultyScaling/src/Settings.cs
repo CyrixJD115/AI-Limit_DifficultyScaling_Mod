@@ -167,7 +167,39 @@ public static class Settings
     public static readonly BoolOpt RegenBosses = MasterModeModule.Add(new BoolOpt("bosses", "Bosses Regenerate", false,
         "Bosses and mini-bosses regenerate too. Very hard."));
 
-    public static readonly List<Module> Modules = new() { ScalingModule, BackstabModule, BloodMoonModule, MasterModeModule };
+    public static readonly Module DeathPenaltyModule = new("death_penalty", "Death Penalty", false,
+        "Dying costs more: extra crystals, a share of your max HP until you rest at a save point, " +
+        "and (with Blood Moon on) the next Blood Moon comes sooner.");
+    public static readonly FloatOpt PenaltyCrystals = DeathPenaltyModule.Add(new FloatOpt("crystal_loss", "Extra Crystal Loss", 0.25f, 0f, 1f, 0.05f,
+        v => v <= 0.0001f ? "Off" : FloatOpt.Pct(v), "Share of the crystals you carry that is lost on death, on top of what the game itself takes."));
+    public static readonly FloatOpt PenaltyMaxHp = DeathPenaltyModule.Add(new FloatOpt("max_hp_loss", "Max HP Loss per Death", 0.1f, 0f, 0.25f, 0.05f,
+        v => v <= 0.0001f ? "Off" : "-" + FloatOpt.Pct(v), "Every death lowers your max HP by this much (down to half). Resting at a save point restores it."));
+    public static readonly FloatOpt PenaltyMoon = DeathPenaltyModule.Add(new FloatOpt("blood_moon_minutes", "Blood Moon Closer", 5f, 0f, 30f, 1f,
+        v => v <= 0.0001f ? "Off" : "-" + FloatOpt.Num(v, " min"), "With the Blood Moon module on, every death brings the next Blood Moon this many minutes closer."));
+
+    public static readonly Module HardcoreModule = new("hardcore", "Hardcore Lives", false,
+        "Each save has a limited number of lives. When the last one is lost the run is over and you return to the " +
+        "title screen; the save then stays locked while this module is on. Nothing is deleted: raise Lives or turn " +
+        "the module off to continue.");
+    public static readonly FloatOpt Lives = HardcoreModule.Add(new FloatOpt("lives", "Lives", 3f, 1f, 20f, 1f,
+        v => FloatOpt.Num(v, ""), "How many deaths a save can take. The run ends on the last one."));
+    public static readonly BoolOpt BossLives = HardcoreModule.Add(new BoolOpt("boss_lives", "Bosses Grant a Life", true,
+        "Defeating a boss or mini-boss gives back one lost life."));
+
+    public static readonly Module RandomizerModule = new("randomizer", "Enemy Randomizer", false,
+        "Every enemy rolls its own damage and toughness, so no two fights are the same. Some become Champions: much " +
+        "stronger, announced with a message. Enemies roll again when they respawn.");
+    public static readonly FloatOpt RandVariation = RandomizerModule.Add(new FloatOpt("variation", "Stat Variation", 0.25f, 0f, 0.5f, 0.05f,
+        v => v <= 0.0001f ? "Off" : "±" + FloatOpt.Pct(v), "How far an enemy's damage and toughness may differ from normal, either way."));
+    public static readonly FloatOpt ChampionChance = RandomizerModule.Add(new FloatOpt("champion_chance", "Champion Chance", 0.1f, 0f, 0.5f, 0.05f,
+        v => v <= 0.0001f ? "Off" : FloatOpt.Pct(v), "Chance that an enemy is a Champion."));
+    public static readonly FloatOpt ChampionPower = RandomizerModule.Add(new FloatOpt("champion_power", "Champion Strength", 0.5f, 0.25f, 2f, 0.25f,
+        v => "+" + FloatOpt.Pct(v), "Extra damage and toughness of a Champion."));
+    public static readonly BoolOpt RandBosses = RandomizerModule.Add(new BoolOpt("bosses", "Randomize Bosses", false,
+        "Bosses and mini-bosses roll too (they never become Champions)."));
+
+    public static readonly List<Module> Modules = new()
+        { ScalingModule, BackstabModule, BloodMoonModule, MasterModeModule, DeathPenaltyModule, HardcoreModule, RandomizerModule };
 
     public static bool BackstabEnabled => BackstabModule.Enabled;
 

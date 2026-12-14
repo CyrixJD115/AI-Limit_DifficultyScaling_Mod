@@ -36,8 +36,9 @@ internal static class SettingsTab
     private const string TabLabel = "Difficulty Scaling";
     private const int RowCount = 12; // the Graphics page uses 12 rows, so the pool and panel fit 12
 
-    private enum Page { Modules, Difficulty, Backstab, BloodMoon, MasterMode, General }
-    private static readonly string[] PageNames = { "Modules", "Difficulty", "Backstab", "Blood Moon", "Master Mode", "General" };
+    // At most 8 pages: with "Back" the column holds 9 buttons, like the game's own list.
+    private enum Page { Modules, Difficulty, Backstab, BloodMoon, MasterMode, Challenge, Randomizer, General }
+    private static readonly string[] PageNames = { "Modules", "Difficulty", "Backstab", "Blood Moon", "Master Mode", "Challenge", "Randomizer", "General" };
 
     /// <summary>Per GameSettingView (title screen and pause menu each have one).</summary>
     private sealed class Ui
@@ -439,6 +440,8 @@ internal static class SettingsTab
             case Page.Backstab: Settings.ResetModule(Settings.BackstabModule); break;
             case Page.BloodMoon: Settings.ResetModule(Settings.BloodMoonModule); break;
             case Page.MasterMode: Settings.ResetModule(Settings.MasterModeModule); break;
+            case Page.Challenge: Settings.ResetModule(Settings.DeathPenaltyModule); Settings.ResetModule(Settings.HardcoreModule); break;
+            case Page.Randomizer: Settings.ResetModule(Settings.RandomizerModule); break;
             case Page.General: Settings.SetNotifications(true); Settings.SetDebug(false); break;
             case Page.Modules:
                 foreach (var m in Settings.Modules) Settings.Set(m.Enabled, m.Enabled.Default);
@@ -458,7 +461,7 @@ internal static class SettingsTab
                 else
                 {
                     UpdateInfo();
-                    if (_page == Page.BloodMoon && Time.realtimeSinceStartup >= _nextStatus)
+                    if (_status != null && Time.realtimeSinceStartup >= _nextStatus)
                     {
                         _nextStatus = Time.realtimeSinceStartup + 1f;
                         UpdateStatusRow();
@@ -480,7 +483,7 @@ internal static class SettingsTab
             if (what >= 2) BuildAll(rows);
             else if (_page == Page.Difficulty && (_shownPreset != Settings.ActiveIndex || _shownPresetCount != Settings.Presets.Count))
                 BuildPresetRow(rows[1]); // e.g. a slider edit switched a built-in preset to Custom
-            else if (_page == Page.BloodMoon) UpdateStatusRow();
+            else if (_status != null) UpdateStatusRow();
         }
         catch (Exception ex)
         {
@@ -492,6 +495,7 @@ internal static class SettingsTab
     {
         _help.Clear();
         _statusRow = -1;
+        _status = null;
         int r = 0;
         GameSettingElement Next(string help) { _help.Add(help); return rows[r++]; }
 
@@ -539,10 +543,8 @@ internal static class SettingsTab
 
             case Page.BloodMoon:
                 ModulePage(Settings.BloodMoonModule, Next);
-                _statusRow = r;
-                _statusShown = BloodMoonStatus();
-                Locked(Next("Fallen enemies stay dead until the next Blood Moon. Kills and time are tracked per save slot."),
-                       "Status", _statusShown);
+                Status(Next("Fallen enemies stay dead until the next Blood Moon. Kills and time are tracked per save slot."),
+                       r - 1, BloodMoonStatus);
                 Enum(Next("Raise the Blood Moon right now: every fallen enemy returns when you next rest."),
                      "Raise Blood Moon", new[] { "Waiting", "Raise Now" }, 0, i =>
                      {
@@ -555,6 +557,24 @@ internal static class SettingsTab
 
             case Page.MasterMode:
                 ModulePage(Settings.MasterModeModule, Next);
+                break;
+
+            case Page.Challenge:
+                ModulePage(Settings.DeathPenaltyModule, Next);
+                ModulePage(Settings.HardcoreModule, Next);
+                Status(Next("Lives left in this save (Hardcore Lives) and the max HP you have lost since your last rest (Death Penalty)."),
+                       r - 1, ChallengeStatus);
+                Enum(Next("Give this save all of its lives back."), "Restore Lives", new[] { "Ready", "Restore" }, 0, i =>
+                {
+                    if (i != 1) return;
+                    _pending = 2;
+                    if (!Cooldown()) return;
+                    Challenge.RestoreLives();
+                });
+                break;
+
+            case Page.Randomizer:
+                ModulePage(Settings.RandomizerModule, Next);
                 break;
 
             case Page.General:
@@ -584,12 +604,22 @@ internal static class SettingsTab
     private static int _statusRow = -1;
     private static string _statusShown;
     private static float _nextStatus;
+    private static Func<string> _status;
 
-    /// <summary>Keep "Status" on the Blood Moon page current (kills, minutes left) without rebuilding the page.</summary>
+    /// <summary>A read-only "Status" row kept current once a second (see Tick).</summary>
+    private static void Status(GameSettingElement row, int index, Func<string> text)
+    {
+        _statusRow = index;
+        _status = text;
+        _statusShown = text();
+        Locked(row, "Status", _statusShown);
+    }
+
+    /// <summary>Keep the page's "Status" row current without rebuilding the page.</summary>
     private static void UpdateStatusRow()
     {
-        if (_statusRow < 0 || _statusRow >= _count) return;
-        var text = BloodMoonStatus();
+        if (_statusRow < 0 || _statusRow >= _count || _status == null) return;
+        var text = _status();
         if (text == _statusShown) return;
         Locked(_view.SettingElements[_statusRow], "Status", text);
         _statusShown = text;
@@ -602,6 +632,16 @@ internal static class SettingsTab
         if (now - _lastAction < 2f) return false;
         _lastAction = now;
         return true;
+    }
+
+    private static string ChallengeStatus()
+    {
+        if (!Challenge.HasSave) return "Load a save";
+        var parts = new List<string>();
+        if (Settings.HardcoreModule.Enabled) parts.Add($"{Challenge.LivesLeft} of {Challenge.LivesTotal} lives");
+        float hp = Challenge.HpFactor;
+        if (Settings.DeathPenaltyModule.Enabled) parts.Add(hp < 0.999f ? $"max HP -{(1f - hp) * 100f:0}%" : "max HP full");
+        return parts.Count == 0 ? "Both modules off" : string.Join(" · ", parts);
     }
 
     private static string BloodMoonStatus() =>

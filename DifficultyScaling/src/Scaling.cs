@@ -44,10 +44,9 @@ internal static class Scaling
         var self = typeof(Scaling);
 
         // --- hit pipeline: scale DamageRate (fixes the knockdown death) -------------------
-        var hitPre = Patcher.Hook(nameof(HitPrefix));
         var hitPost = Patcher.Hook(nameof(HitPostfix));
-        foreach (var name in new[] { "GetHit", "CommomGethit", "BaseGetHitThroughShield", "SpecialGetHit", "SpecialGetHitByDefinedAttacker" })
-            Patcher.PatchAll(typeof(BaseGetHit), name, hitPre, hitPost);
+        foreach (var m in Patcher.Find(typeof(BaseGetHit), m => m.Name is "GetHit" or "CommomGethit" or "BaseGetHitThroughShield" or "SpecialGetHit" or "SpecialGetHitByDefinedAttacker"))
+            Patcher.Patch($"BaseGetHit.{m.Name}", m, HitPrefixFor(m), hitPost);
         Type[] all;
         try { all = typeof(BaseGetHit).Assembly.GetTypes(); }
         catch (System.Reflection.ReflectionTypeLoadException e) { all = e.Types; }
@@ -57,7 +56,7 @@ internal static class Scaling
             if (t == null || t == typeof(BaseGetHit)) continue;
             try { if (!typeof(BaseGetHit).IsAssignableFrom(t)) continue; } catch { continue; }
             foreach (var m in Patcher.Find(t, m => m.Name is "GetHit" or "SpecialGetHit" or "SpecialGetHitByDefinedAttacker"))
-                Patcher.Patch($"{t.Name}.{m.Name}", m, hitPre, hitPost);
+                Patcher.Patch($"{t.Name}.{m.Name}", m, HitPrefixFor(m), hitPost);
         }
 
         // --- direct HP changes ----------------------------------------------------------
@@ -127,7 +126,28 @@ internal static class Scaling
 
     // ------------------------------------------------------------------ hit pipeline
 
-    private static void HitPrefix(BaseGetHit __instance, out HitState __state)
+    /// <summary>
+    /// The prefix variant that can see the attacker: GetHit gets it as an IActor, CommomGethit and
+    /// SpecialGetHitByDefinedAttacker as a Transform (first parameter in all of them).
+    /// </summary>
+    private static System.Reflection.MethodInfo HitPrefixFor(System.Reflection.MethodInfo m)
+    {
+        var p = m.GetParameters();
+        if (p.Length > 0 && p[0].ParameterType == typeof(IActor)) return Patcher.Hook(nameof(HitPrefixActor));
+        if (p.Length > 0 && p[0].ParameterType == typeof(UnityEngine.Transform)) return Patcher.Hook(nameof(HitPrefixTransform));
+        return Patcher.Hook(nameof(HitPrefix));
+    }
+
+    private static void HitPrefixActor(BaseGetHit __instance, IActor __0, out HitState __state) =>
+        HitCore(__instance, __0, null, out __state);
+
+    private static void HitPrefixTransform(BaseGetHit __instance, UnityEngine.Transform __0, out HitState __state) =>
+        HitCore(__instance, null, __0, out __state);
+
+    private static void HitPrefix(BaseGetHit __instance, out HitState __state) =>
+        HitCore(__instance, null, null, out __state);
+
+    private static void HitCore(BaseGetHit __instance, IActor attacker, UnityEngine.Transform attackerTransform, out HitState __state)
     {
         __state = default;
         try
@@ -142,6 +162,15 @@ internal static class Scaling
             if (depth != 0) return; // nested call (GetHit -> CommomGethit); already scaled
 
             float mult = __state.Side == 1 ? EnemyDamage : Settings.Effective.PlayerAttack;
+            if (Settings.RandomizerModule.Enabled)
+            {
+                if (__state.Side == 1)
+                {
+                    var mon = Randomizer.FromActor(attacker) ?? Randomizer.FromTransform(attackerTransform);
+                    if (mon != null && mon.TryCast<Player>() == null) mult *= Randomizer.DamageOf(mon);
+                }
+                else mult *= Randomizer.TakenBy(owner.TryCast<Monster>());
+            }
             if (Math.Abs(mult - 1f) < 0.0001f) return;
 
             __state.Original = __instance.DamageRate;
@@ -218,12 +247,12 @@ internal static class Scaling
         value *= mult;
     }
 
-    private static void MonsterDecreaseHpPrefix(ref float value)
+    private static void MonsterDecreaseHpPrefix(Monster __instance, ref float value)
     {
         // Monsters lose HP from many scripted sources (boss phases, companions dying, ...).
         // Only scale damage that actually comes from the player.
         if (_monsterScaleDepth <= 0 || _monsterHitDepth > 0) return;
-        float mult = Settings.Effective.PlayerAttack;
+        float mult = Settings.Effective.PlayerAttack * Randomizer.TakenBy(__instance);
         if (Settings.Debug) MelonLogger.Msg($"{Settings.LOG} monster damage {value} -> {value * mult} (backstab/execute)");
         value *= mult;
     }
@@ -232,7 +261,7 @@ internal static class Scaling
 
     private static void HpMaxPostfix(ref float __result)
     {
-        __result *= Settings.Effective.PlayerHp;
+        __result *= Settings.Effective.PlayerHp * Challenge.HpFactor;
     }
 
     /// <summary>

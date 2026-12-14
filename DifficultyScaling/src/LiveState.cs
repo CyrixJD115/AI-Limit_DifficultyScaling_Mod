@@ -64,7 +64,7 @@ internal static class LiveState
 
     private static void UpdatePlayerHp()
     {
-        float mult = Settings.Effective.PlayerHp;
+        float mult = Settings.Effective.PlayerHp * Challenge.HpFactor; // Death Penalty lowers it until the next rest
         if (float.IsNaN(_appliedHp)) { _appliedHp = mult; return; } // values at boot are already in effect
         if (Math.Abs(mult - _appliedHp) < 0.0001f) { _hpChangedAt = -1f; return; }
 
@@ -80,6 +80,7 @@ internal static class LiveState
             if (player == null) { _appliedHp = mult; return; } // title screen: nothing to refresh
 
             float hp = player.GetHp();
+            if (hp <= 0f) { _hpChangedAt = now; return; } // dead: recalculate once the player is back up
             float oldMax = player.GetHPMax();
             player.CalculateAllAttr();
             float newMax = player.GetHPMax();
