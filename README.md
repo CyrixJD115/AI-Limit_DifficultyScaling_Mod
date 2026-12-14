@@ -24,7 +24,7 @@ The first row, **Section**, switches between sub-pages (left / right on that row
 | Modules | One on/off switch per module |
 | Difficulty | Difficulty Scaling on/off, Difficulty Preset, Enemy Damage, Enemy Defense, Player Damage, Player Defense, Player Max HP, Crystal Gain, Fall Tolerance, NG+ Enemy Boost |
 | Backstab | Always Backstab on/off, Include Elite Enemies, Ignore No-Backstab Flag, Large Enemies (Experimental), Backstab Range, Backstab Angle |
-| Blood Moon | Blood Moon on/off, Blood Moon Interval, Status (fallen enemies, minutes to the next moon), Raise Blood Moon |
+| Blood Moon | Blood Moon on/off, Blood Moon Interval, Blood Moon Night, Night Enemy Damage, Status (fallen enemies, minutes to the next moon), Raise Blood Moon |
 | Master Mode | Master Mode on/off, Regen Delay, Regen Speed, Bosses Regenerate |
 | General | Notifications, Test Notification, Debug Logging |
 
@@ -92,6 +92,8 @@ angle = 40.0
 
 [blood_moon]
 interval_minutes = 60.0
+night_minutes = 5.0
+night_damage = 0.25
 
 [master_mode]
 delay_seconds = 6.0
@@ -162,6 +164,7 @@ Get behind a normal enemy and attack: you backstab it, even if it is already fig
 Like Breath of the Wild / Tears of the Kingdom: enemies you kill **stay dead** when you rest at a save point, die or reload the area. After **Blood Moon Interval** minutes of play time (menus and loading screens don't count) the Blood Moon rises with an on-screen message, and every fallen enemy returns at your next rest.
 
 - Bosses aren't affected; the game already keeps them dead. Summoned enemies return with their summoner.
+- **Blood Moon Night** (5 min, `night_minutes`): after the moon rises, enemies deal **Night Enemy Damage** (+25%, `night_damage`) extra until it sets. 0 minutes = off.
 - **Raise Blood Moon > Raise Now** brings everything back right away; **Status** shows how many enemies are down and the time left.
 - Kills are tracked per save slot (and per NG+ cycle) in `UserData/DifficultyScaling.state`. The game's own save files are **never modified**: turn the module off or delete that file and every enemy is back.
 

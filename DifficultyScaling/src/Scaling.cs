@@ -122,7 +122,7 @@ internal static class Scaling
         catch { return 1f; }
     }
 
-    private static float EnemyDamage => Settings.Effective.MonsterAttack * NgPlusFactor();
+    private static float EnemyDamage => Settings.Effective.MonsterAttack * NgPlusFactor() * BloodMoon.EnemyDamageBoost;
     private static float EnemyDefense => Settings.Effective.MonsterDefense * NgPlusFactor();
 
     // ------------------------------------------------------------------ hit pipeline

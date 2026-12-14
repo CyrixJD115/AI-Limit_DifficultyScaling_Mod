@@ -40,6 +40,8 @@ angle = 40.0                            # How far from straight behind the enemy
 # Blood Moon
 [blood_moon]
 interval_minutes = 60.0                 # Minutes of play time (menus and loading excluded) between two Blood Moons.
+night_minutes = 5.0                     # Minutes of play after the Blood Moon rises during which enemies hit harder.
+night_damage = 0.25                     # Extra damage enemies deal during a Blood Moon Night, on top of the difficulty.
 
 # Master Mode
 [master_mode]

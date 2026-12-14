@@ -47,6 +47,11 @@ internal static class BloodMoon
     private static bool _dirty;
     private static float _nextSave, _nextKey;
     private static bool _pendingReturnNotice;
+    private static float _nightLeft; // seconds of empowered night left (play time, not saved)
+
+    /// <summary>Enemy damage factor: above 1 during a Blood Moon Night.</summary>
+    public static float EnemyDamageBoost => _nightLeft > 0f && Settings.BloodMoonModule.Enabled ? 1f + Settings.BloodMoonFury : 1f;
+    public static bool NightActive => _nightLeft > 0f && Settings.BloodMoonModule.Enabled;
 
     private static long Id(int level, int actor) => ((long)level << 32) | (uint)actor;
 
@@ -138,7 +143,13 @@ internal static class BloodMoon
 
         if (Settings.BloodMoonModule.Enabled && _cur != null && InGame())
         {
-            _cur.Elapsed += Time.unscaledDeltaTime;
+            float dt = Time.unscaledDeltaTime;
+            _cur.Elapsed += dt;
+            if (_nightLeft > 0f)
+            {
+                _nightLeft -= dt;
+                if (_nightLeft <= 0f) { _nightLeft = 0f; Notify.Show("The Blood Moon has set."); }
+            }
             if (_cur.Elapsed >= Settings.BloodMoonInterval * 60f) Rise();
         }
 
@@ -170,9 +181,12 @@ internal static class BloodMoon
         _dirty = true;
         Save();
         _pendingReturnNotice = n > 0;
+        float night = Settings.BloodMoonNight;
+        _nightLeft = Settings.BloodMoonFury > 0.0001f ? night * 60f : 0f;
+        string empowered = _nightLeft > 0f ? $" Enemies are empowered for {night:0} min." : "";
         Notify.Show(n > 0
-            ? $"The Blood Moon rises... {n} fallen enem{(n == 1 ? "y" : "ies")} will return when you next rest."
-            : "The Blood Moon rises...");
+            ? $"The Blood Moon rises... {n} fallen enem{(n == 1 ? "y" : "ies")} will return when you next rest.{empowered}"
+            : $"The Blood Moon rises...{empowered}");
     }
 
     // ------------------------------------------------------------------ save slot

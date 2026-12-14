@@ -152,6 +152,11 @@ public static class Settings
     public static readonly FloatOpt BloodMoonInterval = BloodMoonModule.Add(new FloatOpt("interval_minutes", "Blood Moon Interval", 60f, 10f, 240f, 5f,
         v => FloatOpt.Num(v, " min"), "Minutes of play time (menus and loading excluded) between two Blood Moons."));
 
+    public static readonly FloatOpt BloodMoonNight = BloodMoonModule.Add(new FloatOpt("night_minutes", "Blood Moon Night", 5f, 0f, 30f, 1f,
+        v => v <= 0.0001f ? "Off" : FloatOpt.Num(v, " min"), "Minutes of play after the Blood Moon rises during which enemies hit harder. Off = no empowered night."));
+    public static readonly FloatOpt BloodMoonFury = BloodMoonModule.Add(new FloatOpt("night_damage", "Night Enemy Damage", 0.25f, 0f, 1f, 0.05f,
+        v => "+" + FloatOpt.Pct(v), "Extra damage enemies deal during a Blood Moon Night, on top of the difficulty."));
+
     public static readonly Module MasterModeModule = new("master_mode", "Master Mode", false,
         "Enemies slowly regenerate health when they have not been hit for a few seconds, like Master Mode in " +
         "Breath of the Wild. Keep up the pressure or lose your progress.");

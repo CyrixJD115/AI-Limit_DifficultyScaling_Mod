@@ -604,7 +604,8 @@ internal static class SettingsTab
         return true;
     }
 
-    private static string BloodMoonStatus() => $"{BloodMoon.KillCount} fallen · {BloodMoon.MinutesLeft:0} min left";
+    private static string BloodMoonStatus() =>
+        $"{BloodMoon.KillCount} fallen · {BloodMoon.MinutesLeft:0} min left" + (BloodMoon.NightActive ? " · night!" : "");
 
     /// <summary>On/off row plus one row per option, all generated from the module definition.</summary>
     private static void ModulePage(Module m, Func<string, GameSettingElement> next)
