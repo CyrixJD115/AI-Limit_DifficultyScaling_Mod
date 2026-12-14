@@ -5,20 +5,11 @@
 # custom | story | easy | normal | adept (= base game) | hard
 difficulty = "normal"
 
+# false = base game values everywhere, whatever difficulty is selected
+enabled = true
+
 # Verbose logging in the MelonLoader console
 debug = false
-# On-screen messages (e.g. "The Blood Moon rises")
-notifications = true
-
-# Switch whole features on or off. Each one's options are in its own section below.
-[modules]
-difficulty_scaling = true               # Difficulty Scaling
-always_backstab = false                 # Always Backstab
-blood_moon = false                      # Blood Moon
-master_mode = false                     # Master Mode
-death_penalty = false                   # Death Penalty
-hardcore = false                        # Hardcore Lives
-randomizer = false                      # Enemy Randomizer
 
 # Values of the "custom" difficulty. Moving a slider in-game while another
 # difficulty is selected copies that difficulty here and switches to custom.
@@ -31,44 +22,6 @@ player_hp_multiplier = 1.0              # your max HP
 crystal_multiplier = 1.0                # crystals dropped by enemies
 fall_death_height_multiplier = 1.0      # higher = survive longer falls (not the void-fall timer)
 ng_plus_step = 0.0                      # extra enemy damage/defense per NG+ cycle (0.1 = +10%)
-
-# Always Backstab
-[backstab]
-elites = true                           # Elite enemies (stronger named variants) can be backstabbed as well.
-any_enemy = true                        # Also enemies the game normally never lets you backstab, as long as they have a backstab animation.
-force_all = false                       # Experimental: also large enemies and enemies without a backstab animation.
-range = 2.5                             # How close behind the enemy you must be, in metres.
-angle = 40.0                            # How far from straight behind the enemy you may stand, in degrees.
-
-# Blood Moon
-[blood_moon]
-interval_minutes = 60.0                 # Minutes of play time (menus and loading excluded) between two Blood Moons.
-night_minutes = 5.0                     # Minutes of play after the Blood Moon rises during which enemies hit harder.
-night_damage = 0.25                     # Extra damage enemies deal during a Blood Moon Night, on top of the difficulty.
-
-# Master Mode
-[master_mode]
-delay_seconds = 6.0                     # Seconds an enemy must go without being hit before it starts to heal.
-regen_percent = 0.02                    # Share of its max HP an enemy heals per second while regenerating.
-bosses = false                          # Bosses and mini-bosses regenerate too.
-
-# Death Penalty
-[death_penalty]
-crystal_loss = 0.25                     # Share of the crystals you carry that is lost on death, on top of what the game itself takes.
-max_hp_loss = 0.1                       # Every death lowers your max HP by this much (down to half).
-blood_moon_minutes = 5.0                # With the Blood Moon module on, every death brings the next Blood Moon this many minutes closer.
-
-# Hardcore Lives
-[hardcore]
-lives = 3.0                             # How many deaths a save can take.
-boss_lives = true                       # Defeating a boss or mini-boss gives back one lost life.
-
-# Enemy Randomizer
-[randomizer]
-variation = 0.25                        # How far an enemy's damage and toughness may differ from normal, either way.
-champion_chance = 0.1                   # Chance that an enemy is a Champion.
-champion_power = 0.5                    # Extra damage and toughness of a Champion.
-bosses = false                          # Bosses and mini-bosses roll too (they never become Champions).
 
 [ui]
 settings_tab = true                     # Difficulty Scaling tab in the game's Settings menu

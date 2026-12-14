@@ -64,7 +64,7 @@ internal static class LiveState
 
     private static void UpdatePlayerHp()
     {
-        float mult = Settings.Effective.PlayerHp * Challenge.HpFactor; // Death Penalty lowers it until the next rest
+        float mult = Settings.Effective.PlayerHp;
         if (float.IsNaN(_appliedHp)) { _appliedHp = mult; return; } // values at boot are already in effect
         if (Math.Abs(mult - _appliedHp) < 0.0001f) { _hpChangedAt = -1f; return; }
 

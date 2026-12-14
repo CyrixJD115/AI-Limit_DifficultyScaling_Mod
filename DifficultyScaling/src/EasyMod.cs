@@ -1,23 +1,21 @@
 using System;
+using System.Linq;
 using MelonLoader;
 using MelonLoader.Utils;
 
-[assembly: MelonInfo(typeof(DifficultyScaling.ModMain), "AI Limit Difficulty Scaling", "2.0.0", "CyrixJD115")]
+[assembly: MelonInfo(typeof(DifficultyScaling.ModMain), "AI Limit Difficulty Scaling", "3.0.0", "CyrixJD115")]
 [assembly: MelonGame("SenseGames", "AILIMIT")]
 
 namespace DifficultyScaling;
 
 /// <summary>
-/// Entry point. Features live in their own files:
-///   Settings.cs     - presets, modules + the single config file UserData/DifficultyScaling.toml
-///   Options.cs      - module / option definitions (config keys, menu rows, help texts)
+/// Entry point. Difficulty presets and multipliers only; the gameplay modules that were part
+/// of 2.x (backstab, Blood Moon, Master Mode, ...) are the separate AI Limit Reforge mod.
+///   Settings.cs     - presets + the single config file UserData/DifficultyScaling.toml
 ///   Scaling.cs      - damage / defense / HP hooks (incl. the knockdown-death fix)
-///   Backstab.cs     - "Always Backstab" module: Elden Ring style backstabs, never on bosses
-///   BloodMoon.cs    - "Blood Moon" module: kills stay dead until the Blood Moon rises
-///   MasterMode.cs   - "Master Mode" module: enemies regenerate when left alone
-///   Notify.cs       - on-screen messages through the game's HUD banner
 ///   LiveState.cs    - re-applies crystal tables and max HP when settings change mid-game
 ///   SettingsTab.cs  - native "Difficulty Scaling" tab inside the game's Settings menu
+///   Migration.cs    - one-time import of the pre-2.0 config folder
 ///   Trace.cs        - crash-safe diagnostics log (UserData/DifficultyScaling.log)
 /// </summary>
 public class ModMain : MelonMod
@@ -44,11 +42,9 @@ public class ModMain : MelonMod
     {
         Patcher.Init(HarmonyInstance);
         Install("damage scaling", Scaling.Install);
-        Install("backstab", Backstab.Install);
-        Install("blood moon", () => BloodMoon.Install(MelonEnvironment.UserDataDirectory));
-        Install("challenge", Challenge.Install);
         Install("settings tab", SettingsTab.Install);
         Patcher.Summary();
+        WarnAboutMovedModules();
         _noUpdate = Settings.IsDisabled("update");
         Trace.Write("late init done");
     }
@@ -73,11 +69,6 @@ public class ModMain : MelonMod
             {
                 Scaling.FrameReset();
                 LiveState.Tick();
-                BloodMoon.Tick();
-                MasterMode.Tick();
-                Challenge.Tick();
-                Randomizer.Tick();
-                Notify.Tick();
                 SettingsTab.Tick();
             }
             Settings.Tick();
@@ -95,6 +86,15 @@ public class ModMain : MelonMod
     public override void OnApplicationQuit()
     {
         Settings.Flush();
-        BloodMoon.Save();
+    }
+
+    /// <summary>Features switched on in a 2.x config now need AI Limit Reforge: say so once at boot.</summary>
+    private static void WarnAboutMovedModules()
+    {
+        if (Settings.MovedModulesOn.Count == 0) return;
+        bool reforge = MelonBase.RegisteredMelons.Any(m => m?.Info?.Name == "AI Limit Reforge");
+        if (reforge) return;
+        MelonLogger.Warning($"{Settings.LOG} {string.Join(", ", Settings.MovedModulesOn)} moved to the separate AI Limit Reforge mod. " +
+                            "Install it to keep using them; it takes over your settings from this file.");
     }
 }

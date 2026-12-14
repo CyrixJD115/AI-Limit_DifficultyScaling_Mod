@@ -42,9 +42,7 @@ internal static class Patcher
         try
         {
             Trace.Write($"patching {label} ({target.DeclaringType?.FullName}.{target.Name})");
-            _harmony.Patch(target,
-                prefix: prefix != null ? new HarmonyMethod(prefix) : null,
-                postfix: postfix != null ? new HarmonyMethod(postfix) : null);
+            _harmony.Patch(target, prefix: Method(prefix), postfix: Method(postfix));
             if (Settings.Debug)
                 _harmony.Patch(target, prefix: new HarmonyMethod(typeof(Trace).GetMethod(nameof(Trace.FirstCallPrefix))) { priority = Priority.First });
             if (Settings.Debug) MelonLogger.Msg($"{Settings.LOG}   + {label}");
@@ -58,6 +56,16 @@ internal static class Patcher
             _failed++;
             return false;
         }
+    }
+
+    /// <summary>Patch method with its [HarmonyPriority], if any (decides the order next to other mods' patches).</summary>
+    private static HarmonyMethod Method(MethodInfo m)
+    {
+        if (m == null) return null;
+        var h = new HarmonyMethod(m);
+        var p = m.GetCustomAttribute<HarmonyPriority>();
+        if (p?.info != null && p.info.priority >= 0) h.priority = p.info.priority;
+        return h;
     }
 
     private static readonly HashSet<IntPtr> _patchedCode = new();

@@ -23,22 +23,21 @@ namespace DifficultyScaling;
 /// calls GameSettingElement.InitValue(...) on the first N rows and then
 /// OnFunctionButtonClick(N), which shows those rows and moves focus into them.
 ///
-/// This class adds a "Difficulty Scaling" tab (a clone of the Audio tab). Clicking it swaps the
-/// left column for a second set of tabs, one per section (Modules, Difficulty, Backstab,
-/// Blood Moon, Master Mode, General) plus Back. Each section drives the pooled rows exactly
-/// like a game page, so everything looks, sounds and navigates (mouse, keyboard, controller)
-/// like the rest of the menu. Back, or Cancel while on the left column, brings the original
-/// tabs back. A box under the rows explains the selected row.
+/// This class adds a "Difficulty Scaling" tab (a clone of the Audio tab) that does exactly
+/// that with its own page, so everything looks, sounds and navigates (mouse, keyboard,
+/// controller) like the rest of the menu. A box under the rows explains the selected row.
+///
+/// Other mods (AI Limit Reforge) add tabs to the same column. Nothing here relies on the
+/// other mod's code: navigation is chained over every visible row, and a column with more
+/// than 9 rows is drawn tighter (both mods apply the same rule, sharing the game's original
+/// spacing via a hidden marker).
 /// </summary>
 internal static class SettingsTab
 {
     private const string TabObjectName = "DS_DifficultyTab";
     private const string TabLabel = "Difficulty Scaling";
+    private const string ReforgeRowName = "RF_ReforgeTab_Row"; // AI Limit Reforge's tab: ours goes above it
     private const int RowCount = 12; // the Graphics page uses 12 rows, so the pool and panel fit 12
-
-    // At most 8 pages: with "Back" the column holds 9 buttons, like the game's own list.
-    private enum Page { Modules, Difficulty, Backstab, BloodMoon, MasterMode, Challenge, Randomizer, General }
-    private static readonly string[] PageNames = { "Modules", "Difficulty", "Backstab", "Blood Moon", "Master Mode", "Challenge", "Randomizer", "General" };
 
     /// <summary>Per GameSettingView (title screen and pause menu each have one).</summary>
     private sealed class Ui
@@ -47,20 +46,14 @@ internal static class SettingsTab
         public Transform Container;
         public bool UsesLayoutGroup;
         public Button Tab;
-        public readonly List<GameObject> MainRows = new();     // the game's tab rows + ours
-        public readonly List<bool> MainActive = new();
-        public readonly List<Button> Sections = new();         // PageNames..., Back
-        public readonly List<GameObject> SectionRows = new();
         public readonly List<Button> Ours = new();             // every button we added
-        public bool InSub;
     }
 
     private static readonly Dictionary<IntPtr, Ui> _uis = new();
     private static GameSettingView _view;   // view whose page is open
-    private static bool _open;              // one of our sections is shown on the right
+    private static bool _open;              // our page is shown on the right
     private static int _pending;            // 0 nothing, 1 small refresh, 2 rebuild rows
-    private static Page _page = Page.Modules;
-    private static int _count;              // rows used by the current section
+    private static int _count;              // rows used by the page
     private static readonly List<string> _help = new();
     private static int _shownPreset = -2, _shownPresetCount = -1;
 
@@ -75,7 +68,6 @@ internal static class SettingsTab
         Patcher.PatchAll(typeof(GameSettingView), "Awake", postfix: inject);
         Patcher.PatchAll(typeof(GameSettingView), "Show", postfix: inject);
         Patcher.PatchAll(typeof(GameSettingView), "OnFunctionButtonClick", prefix: Patcher.Hook(nameof(OtherPagePrefix)));
-        Patcher.PatchAll(typeof(GameSettingView), "OnUICancel", prefix: Patcher.Hook(nameof(CancelPrefix)));
         Patcher.PatchAll(typeof(GameSettingView), "ChangeFunctionsButtonsState", postfix: Patcher.Hook(nameof(ChangeStatePostfix)));
         var closed = Patcher.Hook(nameof(ClosedPostfix));
         Patcher.PatchAll(typeof(GameSettingView), "Hide", postfix: closed, required: false);
@@ -83,21 +75,6 @@ internal static class SettingsTab
 
         Settings.Changed += () => { if (_open) _pending = Math.Max(_pending, 1); };
         Settings.Reloaded += () => { if (_open) _pending = Math.Max(_pending, 2); LiveState.MarkCrystalDirty(); };
-    }
-
-    /// <summary>The Settings screen is on screen (the HUD behind it is hidden).</summary>
-    public static bool MenuVisible
-    {
-        get
-        {
-            try
-            {
-                foreach (var ui in _uis.Values)
-                    if (ui.View != null && ui.View.gameObject.activeInHierarchy) return true;
-            }
-            catch { }
-            return false;
-        }
     }
 
     private static T Del<T>(Delegate d) where T : Il2CppSystem.Delegate => DelegateSupport.ConvertDelegate<T>(d);
@@ -117,30 +94,11 @@ internal static class SettingsTab
 
     private static void OtherPagePrefix() { _open = false; HideInfo(); } // Open() sets it back afterwards
 
-    private static void ClosedPostfix(GameSettingView __instance)
+    private static void ClosedPostfix()
     {
         _open = false;
         HideInfo();
-        try { var ui = Get(__instance); if (ui != null && ui.InSub) ExitSub(ui, select: false); } catch { }
         Settings.Flush();
-    }
-
-    /// <summary>Cancel on the left column while our sections are shown: back to the game's tabs instead of closing.</summary>
-    private static bool CancelPrefix(GameSettingView __instance)
-    {
-        try
-        {
-            var ui = Get(__instance);
-            if (ui == null || !ui.InSub) return true;
-            if ((int)__instance.CurrentMenu != 0) return true; // in the rows: the game returns to the left column
-            ExitSub(ui, select: true);
-            return false;
-        }
-        catch (Exception ex)
-        {
-            if (Settings.Debug) MelonLogger.Warning($"{Settings.LOG} cancel: {ex.Message}");
-            return true;
-        }
     }
 
     /// <summary>The game makes its tabs (non-)interactable when focus moves between tabs and rows: do the same for ours.</summary>
@@ -167,13 +125,7 @@ internal static class SettingsTab
     {
         if (view == null) return;
         var existing = Get(view);
-        if (existing != null)
-        {
-            // Menu (re)opened: start on the game's tabs, sections hidden.
-            if (existing.InSub) ExitSub(existing, select: false);
-            else foreach (var row in existing.SectionRows) row?.SetActive(false);
-            return;
-        }
+        if (existing != null) { RelinkNavigation(existing); return; } // Show() may have shown or hidden Quit
         var buttons = view.FunctionsButtonList;
         if (buttons == null || buttons.Count < 6) return;
         for (int i = 0; i < buttons.Count; i++)
@@ -183,16 +135,22 @@ internal static class SettingsTab
         var container = CommonParent(template.transform, buttons[5].transform) ?? template.transform.parent;
         var ui = new Ui { View = view, Container = container, UsesLayoutGroup = container.GetComponent<LayoutGroup>() != null };
 
+        // "Difficulty Scaling" goes just above Quit Game (the last tab), and above Reforge's tab.
+        // None of our buttons go into FunctionsButtonList: GameSettingView.Show(showQuit) shows or
+        // hides the LAST entry of that list as "Quit Game", so the list must stay as the game built
+        // it. Our tab is locked / unlocked with the game's tabs by ChangeStatePostfix instead.
         int originalCount = buttons.Count;
-        for (int i = 0; i < originalCount; i++)
-            if (buttons[i] != null) ui.MainRows.Add(RowOf(buttons[i].transform, container).gameObject);
-
-        // "Difficulty Scaling" goes just above Quit Game (the last tab).
         var quitRow = originalCount > 7 && buttons[7] != null ? RowOf(buttons[7].transform, container) : null;
         var tab = CloneTab(view, template, container, TabObjectName, TabLabel);
         if (tab == null) return;
         var tabRow = RowOf(tab.transform, container);
-        if (quitRow != null) tabRow.SetSiblingIndex(quitRow.GetSiblingIndex());
+        if (quitRow != null)
+        {
+            int at = quitRow.GetSiblingIndex();
+            var reforge = container.Find(ReforgeRowName);
+            if (reforge != null) at = Math.Min(at, reforge.GetSiblingIndex());
+            tabRow.SetSiblingIndex(at);
+        }
         if (!ui.UsesLayoutGroup && quitRow != null)
         {
             // No LayoutGroup: take Quit's place and move Quit one step down.
@@ -201,30 +159,9 @@ internal static class SettingsTab
             tabRow.GetComponent<RectTransform>().anchoredPosition = q.anchoredPosition;
             q.anchoredPosition += step;
         }
-        tab.onClick.AddListener(Del<UnityAction>(new Action(() => EnterSub(ui))));
+        tab.onClick.AddListener(Del<UnityAction>(new Action(() => Open(ui))));
         ui.Tab = tab;
-        ui.MainRows.Add(tabRow.gameObject);
         ui.Ours.Add(tab);
-
-        // The section tabs, hidden until "Difficulty Scaling" is clicked.
-        // None of our buttons go into FunctionsButtonList: GameSettingView.Show(showQuit) shows or
-        // hides the LAST entry of that list as "Quit Game", so the list must stay as the game built
-        // it. Our buttons are locked / unlocked with the game's tabs by ChangeStatePostfix instead.
-        var names = PageNames.Concat(new[] { "Back" }).ToArray();
-        for (int i = 0; i < names.Length; i++)
-        {
-            var b = CloneTab(view, template, container, $"DS_Section{i}", names[i]);
-            if (b == null) continue;
-            var row = RowOf(b.transform, container);
-            row.SetAsLastSibling();
-            row.gameObject.SetActive(false);
-            int page = i;
-            if (i < PageNames.Length) b.onClick.AddListener(Del<UnityAction>(new Action(() => OpenSection(ui, (Page)page))));
-            else b.onClick.AddListener(Del<UnityAction>(new Action(() => ExitSub(ui, select: true))));
-            ui.Sections.Add(b);
-            ui.SectionRows.Add(row.gameObject);
-            ui.Ours.Add(b);
-        }
 
         _uis[view.Pointer] = ui;
         RelinkNavigation(ui);
@@ -267,84 +204,7 @@ internal static class SettingsTab
         return btn;
     }
 
-    // ------------------------------------------------------------------ sub menu
-
-    private static void EnterSub(Ui ui)
-    {
-        try
-        {
-            ui.MainActive.Clear();
-            foreach (var row in ui.MainRows) { ui.MainActive.Add(row != null && row.activeSelf); row?.SetActive(false); }
-            for (int i = 0; i < ui.SectionRows.Count; i++)
-            {
-                ui.SectionRows[i].SetActive(true);
-                if (!ui.UsesLayoutGroup && i < ui.MainRows.Count) // no LayoutGroup: take the game's tab slots
-                    ui.SectionRows[i].GetComponent<RectTransform>().anchoredPosition = ui.MainRows[i].GetComponent<RectTransform>().anchoredPosition;
-            }
-            ui.InSub = true;
-            HideRows(ui.View);
-            RelinkNavigation(ui);
-            Select(ui, ui.Sections.Count > 0 ? ui.Sections[0] : null);
-        }
-        catch (Exception ex) { MelonLogger.Error($"{Settings.LOG} Difficulty Scaling menu failed: {ex}"); }
-    }
-
-    private static void ExitSub(Ui ui, bool select)
-    {
-        try
-        {
-            foreach (var row in ui.SectionRows) row?.SetActive(false);
-            for (int i = 0; i < ui.MainRows.Count; i++)
-                ui.MainRows[i]?.SetActive(i < ui.MainActive.Count ? ui.MainActive[i] : true);
-            ui.InSub = false;
-            _open = false;
-            HideInfo();
-            HideRows(ui.View);
-            RelinkNavigation(ui);
-            if (select) Select(ui, ui.Tab);
-        }
-        catch (Exception ex) { MelonLogger.Error($"{Settings.LOG} leaving the Difficulty Scaling menu failed: {ex}"); }
-    }
-
-    private static void Select(Ui ui, Button b)
-    {
-        if (b == null) return;
-        ui.View.OnFunctionsButtonSelect(b); // remembered tab = where Cancel from the rows returns
-        var es = EventSystem.current;
-        if (es != null) es.SetSelectedGameObject(b.gameObject);
-    }
-
-    private static void HideRows(GameSettingView view)
-    {
-        var rows = view.SettingElements;
-        if (rows == null) return;
-        for (int i = 0; i < rows.Count; i++) rows[i]?.gameObject.SetActive(false);
-    }
-
-    private static void OpenSection(Ui ui, Page page)
-    {
-        _page = page;
-        int i = (int)page;
-        Open(ui, i < ui.Sections.Count ? ui.Sections[i] : null);
-    }
-
-    /// <summary>Keep controller up/down working if the tabs use explicit navigation: chain the visible ones top to bottom.</summary>
-    private static void RelinkNavigation(Ui ui)
-    {
-        var buttons = ui.View.FunctionsButtonList;
-        var all = new List<Button>(ui.Ours);
-        for (int i = 0; i < buttons.Count; i++) all.Add(buttons[i]);
-        var ordered = all.Where(b => b != null && b.gameObject.activeInHierarchy).ToList();
-        if (ordered.Count == 0 || ordered[0].navigation.mode != Navigation.Mode.Explicit) return; // automatic navigation follows layout
-        ordered.Sort((a, b) => RowOf(a.transform, ui.Container).GetSiblingIndex().CompareTo(RowOf(b.transform, ui.Container).GetSiblingIndex()));
-        for (int i = 0; i < ordered.Count; i++)
-        {
-            var nav = ordered[i].navigation;
-            nav.selectOnUp = i > 0 ? ordered[i - 1] : null;
-            nav.selectOnDown = i < ordered.Count - 1 ? ordered[i + 1] : null;
-            ordered[i].navigation = nav;
-        }
-    }
+    // ------------------------------------------------------------------ helpers
 
     private static Transform CommonParent(Transform a, Transform b)
     {
@@ -405,9 +265,77 @@ internal static class SettingsTab
         return rows;
     }
 
-    // ------------------------------------------------------------------ sections
+    // ------------------------------------------------------------------ the tab column
+    // The same rules are used by every mod that adds tabs to this column (Difficulty Scaling,
+    // AI Limit Reforge), so they work together without knowing each other.
 
-    private static void Open(Ui ui, Button sectionButton)
+    private const int ColumnCapacity = 9;                   // rows the column fits at the game's spacing
+    private const string SpacingMarker = "MOD_ColumnSpacing"; // hidden child: localPosition.x = the game's spacing
+
+    /// <summary>Visible tab rows of the column (the game's, ours and other mods'), top to bottom.</summary>
+    private static List<GameObject> TabRows(Transform container)
+    {
+        var rows = new List<GameObject>();
+        for (int i = 0; i < container.childCount; i++)
+        {
+            var c = container.GetChild(i);
+            if (c == null || !c.gameObject.activeSelf) continue;
+            if (c.GetComponentInChildren<Button>(false) == null) continue;
+            rows.Add(c.gameObject);
+        }
+        return rows;
+    }
+
+    /// <summary>
+    /// After the column changed: chain controller up/down over the visible tabs (if the tabs use
+    /// explicit navigation) and squeeze the rows together when there are more than fit.
+    /// </summary>
+    private static void RelinkNavigation(Ui ui)
+    {
+        var rows = TabRows(ui.Container);
+        FitColumn(ui, rows);
+        var ordered = rows.Select(r => r.GetComponentInChildren<Button>(false)).Where(b => b != null).ToList();
+        if (ordered.Count == 0 || ordered[0].navigation.mode != Navigation.Mode.Explicit) return; // automatic navigation follows layout
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            var nav = ordered[i].navigation;
+            nav.selectOnUp = i > 0 ? ordered[i - 1] : null;
+            nav.selectOnDown = i < ordered.Count - 1 ? ordered[i + 1] : null;
+            ordered[i].navigation = nav;
+        }
+    }
+
+    private static void FitColumn(Ui ui, List<GameObject> rows)
+    {
+        try
+        {
+            var group = ui.Container.GetComponent<HorizontalOrVerticalLayoutGroup>();
+            if (group == null || rows.Count == 0) return;
+            var marker = ui.Container.Find(SpacingMarker);
+            if (marker == null)
+            {
+                var go = new GameObject(SpacingMarker);
+                go.SetActive(false); // inactive: the LayoutGroup ignores it
+                go.transform.SetParent(ui.Container, false);
+                go.transform.localPosition = new Vector3(group.spacing, 0f, 0f);
+                marker = go.transform;
+            }
+            float baseSpacing = marker.localPosition.x;
+            float h = rows[0].GetComponent<RectTransform>()?.rect.height ?? 0f;
+            float spacing = baseSpacing;
+            if (rows.Count > ColumnCapacity && h > 0f)
+            {
+                float room = ColumnCapacity * h + (ColumnCapacity - 1) * baseSpacing;
+                spacing = Math.Max(0f, (room - rows.Count * h) / (rows.Count - 1));
+            }
+            if (Math.Abs(group.spacing - spacing) > 0.01f) group.spacing = spacing;
+        }
+        catch (Exception ex) { Trace.Write("column fit failed: " + ex.Message); }
+    }
+
+    // ------------------------------------------------------------------ page
+
+    private static void Open(Ui ui)
     {
         try
         {
@@ -418,11 +346,11 @@ internal static class SettingsTab
 
             BuildAll(rows);
 
-            // Square / "Restore to Default Settings" resets the current section only.
-            view._ResetAction = Del<Il2CppSystem.Action>(new Action(ResetPage));
+            // Square / "Restore to Default Settings" resets the selected difficulty.
+            view._ResetAction = Del<Il2CppSystem.Action>(new Action(() => { Settings.ResetActive(); _pending = 2; }));
 
             view.OnFunctionButtonClick(_count, false);
-            if (sectionButton != null) view.CurrentFunctionsButton = sectionButton;
+            view.CurrentFunctionsButton = ui.Tab; // Cancel from the rows returns to our tab
             _open = true;
             _shownHelp = null;
         }
@@ -432,25 +360,7 @@ internal static class SettingsTab
         }
     }
 
-    private static void ResetPage()
-    {
-        switch (_page)
-        {
-            case Page.Difficulty: Settings.ResetActive(); break;
-            case Page.Backstab: Settings.ResetModule(Settings.BackstabModule); break;
-            case Page.BloodMoon: Settings.ResetModule(Settings.BloodMoonModule); break;
-            case Page.MasterMode: Settings.ResetModule(Settings.MasterModeModule); break;
-            case Page.Challenge: Settings.ResetModule(Settings.DeathPenaltyModule); Settings.ResetModule(Settings.HardcoreModule); break;
-            case Page.Randomizer: Settings.ResetModule(Settings.RandomizerModule); break;
-            case Page.General: Settings.SetNotifications(true); Settings.SetDebug(false); break;
-            case Page.Modules:
-                foreach (var m in Settings.Modules) Settings.Set(m.Enabled, m.Enabled.Default);
-                break;
-        }
-        _pending = 2;
-    }
-
-    /// <summary>Called every frame: info box, live status, deferred refreshes (never rebuild rows inside a widget callback).</summary>
+    /// <summary>Called every frame: info box and deferred refreshes (never rebuild rows inside a widget callback).</summary>
     public static void Tick()
     {
         if (_open && _view != null)
@@ -458,15 +368,7 @@ internal static class SettingsTab
             try
             {
                 if (!_view.gameObject.activeInHierarchy) _open = false;
-                else
-                {
-                    UpdateInfo();
-                    if (_status != null && Time.realtimeSinceStartup >= _nextStatus)
-                    {
-                        _nextStatus = Time.realtimeSinceStartup + 1f;
-                        UpdateStatusRow();
-                    }
-                }
+                else UpdateInfo();
             }
             catch { }
         }
@@ -481,9 +383,8 @@ internal static class SettingsTab
             var rows = _view.SettingElements;
             if (rows == null || rows.Count < RowCount) return;
             if (what >= 2) BuildAll(rows);
-            else if (_page == Page.Difficulty && (_shownPreset != Settings.ActiveIndex || _shownPresetCount != Settings.Presets.Count))
+            else if (_shownPreset != Settings.ActiveIndex || _shownPresetCount != Settings.Presets.Count)
                 BuildPresetRow(rows[1]); // e.g. a slider edit switched a built-in preset to Custom
-            else if (_status != null) UpdateStatusRow();
         }
         catch (Exception ex)
         {
@@ -494,102 +395,27 @@ internal static class SettingsTab
     private static void BuildAll(Il2CppSystem.Collections.Generic.List<GameSettingElement> rows)
     {
         _help.Clear();
-        _statusRow = -1;
-        _status = null;
         int r = 0;
         GameSettingElement Next(string help) { _help.Add(help); return rows[r++]; }
 
-        switch (_page)
-        {
-            case Page.Modules:
-                foreach (var m in Settings.Modules)
-                {
-                    if (m == Settings.BackstabModule && !Backstab.Available)
-                    { Locked(Next("Remove AlwaysBackStab.dll from Mods/: its feature is now part of this mod."), m.Name, "Remove AlwaysBackStab.dll"); continue; }
-                    var mod = m;
-                    Toggle(Next(m.Summary), m.Name, m.Enabled, b => Settings.Set(mod.Enabled, b));
-                }
-                break;
+        Toggle(Next("Scales damage, defense, max HP, crystals and fall damage with the selected difficulty. " +
+                    "Off = base game values everywhere, whatever difficulty is selected."),
+               "Difficulty Scaling", Settings.Enabled, Settings.SetEnabled);
+        BuildPresetRow(Next("Story, Easy and Normal make the game easier, Adept is the base game, Hard is harder. " +
+                            "Moving any slider below switches to Custom (built-in presets never change)."));
+        var c = Settings.Current;
+        Slider(Next("Damage enemies deal to you. 100% = base game."), "Enemy Damage", c.MonsterAttack, 0.1f, 3f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.MonsterAttack = v));
+        Slider(Next("Enemy damage reduction and resistances. Higher = enemies take less damage."), "Enemy Defense", c.MonsterDefense, 0.1f, 3f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.MonsterDefense = v));
+        Slider(Next("Damage you deal, including backstabs, executions and status effects."), "Player Damage", c.PlayerAttack, 0.1f, 3f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.PlayerAttack = v));
+        Slider(Next("Your damage reduction and resistances. Poise is never changed."), "Player Defense", c.PlayerDefense, 0.1f, 3f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.PlayerDefense = v));
+        Slider(Next("Your max HP. Applied immediately, keeping the same share of your bar filled."), "Player Max HP", c.PlayerHp, 0.25f, 3f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.PlayerHp = v));
+        Slider(Next("Crystals dropped by enemies."), "Crystal Gain", c.Crystal, 0f, 5f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.Crystal = v));
+        Slider(Next("How far you can fall without dying. Does not change the timer for falling into the void."), "Fall Tolerance", c.FallHeight, 0.5f, 3f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.FallHeight = v));
+        Slider(Next("Extra enemy damage and defense for every NG+ cycle you have completed."), "NG+ Enemy Boost", c.NgPlusStep, 0f, 0.5f, 0.05f,
+            v => v <= 0.0001f ? "Off" : "+" + (v * 100f).ToString("0", CultureInfo.InvariantCulture) + "% / cycle",
+            v => Settings.Edit(x => x.NgPlusStep = v));
+        Toggle(Next("Verbose logging in the MelonLoader console and UserData/DifficultyScaling.log, for bug reports."), "Debug Logging", Settings.Debug, Settings.SetDebug);
 
-            case Page.Difficulty:
-            {
-                var sm = Settings.ScalingModule;
-                Toggle(Next(sm.Summary), sm.Name, sm.Enabled, b => Settings.Set(sm.Enabled, b));
-                BuildPresetRow(Next("Story, Easy and Normal make the game easier, Adept is the base game, Hard is harder. " +
-                                    "Moving any slider below switches to Custom (built-in presets never change)."));
-                var c = Settings.Current;
-                Slider(Next("Damage enemies deal to you. 100% = base game."), "Enemy Damage", c.MonsterAttack, 0.1f, 3f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.MonsterAttack = v));
-                Slider(Next("Enemy damage reduction and resistances. Higher = enemies take less damage."), "Enemy Defense", c.MonsterDefense, 0.1f, 3f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.MonsterDefense = v));
-                Slider(Next("Damage you deal, including backstabs, executions and status effects."), "Player Damage", c.PlayerAttack, 0.1f, 3f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.PlayerAttack = v));
-                Slider(Next("Your damage reduction and resistances. Poise is never changed."), "Player Defense", c.PlayerDefense, 0.1f, 3f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.PlayerDefense = v));
-                Slider(Next("Your max HP. Applied immediately, keeping the same share of your bar filled."), "Player Max HP", c.PlayerHp, 0.25f, 3f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.PlayerHp = v));
-                Slider(Next("Crystals dropped by enemies."), "Crystal Gain", c.Crystal, 0f, 5f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.Crystal = v));
-                Slider(Next("How far you can fall without dying. Does not change the timer for falling into the void."), "Fall Tolerance", c.FallHeight, 0.5f, 3f, 0.05f, Settings.Pct, v => Settings.Edit(x => x.FallHeight = v));
-                Slider(Next("Extra enemy damage and defense for every NG+ cycle you have completed."), "NG+ Enemy Boost", c.NgPlusStep, 0f, 0.5f, 0.05f,
-                    v => v <= 0.0001f ? "Off" : "+" + (v * 100f).ToString("0", CultureInfo.InvariantCulture) + "% / cycle",
-                    v => Settings.Edit(x => x.NgPlusStep = v));
-                break;
-            }
-
-            case Page.Backstab:
-                if (!Backstab.Available)
-                {
-                    Locked(Next("The separate AlwaysBackStab mod is installed. Remove AlwaysBackStab.dll from Mods/ to use this section."),
-                           Settings.BackstabModule.Name, "Remove AlwaysBackStab.dll");
-                    break;
-                }
-                ModulePage(Settings.BackstabModule, Next);
-                break;
-
-            case Page.BloodMoon:
-                ModulePage(Settings.BloodMoonModule, Next);
-                Status(Next("Fallen enemies stay dead until the next Blood Moon. Kills and time are tracked per save slot."),
-                       r - 1, BloodMoonStatus);
-                Enum(Next("Raise the Blood Moon right now: every fallen enemy returns when you next rest."),
-                     "Raise Blood Moon", new[] { "Waiting", "Raise Now" }, 0, i =>
-                     {
-                         if (i != 1) return;
-                         _pending = 2;               // the row goes back to "Waiting"
-                         if (!Cooldown()) return;    // arrows can fire twice / be mashed
-                         BloodMoon.Rise();
-                     });
-                break;
-
-            case Page.MasterMode:
-                ModulePage(Settings.MasterModeModule, Next);
-                break;
-
-            case Page.Challenge:
-                ModulePage(Settings.DeathPenaltyModule, Next);
-                ModulePage(Settings.HardcoreModule, Next);
-                Status(Next("Lives left in this save (Hardcore Lives) and the max HP you have lost since your last rest (Death Penalty)."),
-                       r - 1, ChallengeStatus);
-                Enum(Next("Give this save all of its lives back."), "Restore Lives", new[] { "Ready", "Restore" }, 0, i =>
-                {
-                    if (i != 1) return;
-                    _pending = 2;
-                    if (!Cooldown()) return;
-                    Challenge.RestoreLives();
-                });
-                break;
-
-            case Page.Randomizer:
-                ModulePage(Settings.RandomizerModule, Next);
-                break;
-
-            case Page.General:
-                Toggle(Next("Show on-screen messages from this mod, such as \"The Blood Moon rises\"."), "Notifications", Settings.Notifications, Settings.SetNotifications);
-                Enum(Next("Show a test message on the HUD once this menu is closed (in game only, not on the title screen)."), "Test Notification",
-                     new[] { "Ready", "Show" }, 0, i =>
-                     {
-                         if (i != 1) return;
-                         _pending = 2;
-                         if (!Cooldown()) return;
-                         Notify.Show("Difficulty Scaling: notifications work.");
-                     });
-                Toggle(Next("Verbose logging in the MelonLoader console and UserData/DifficultyScaling.log, for bug reports."), "Debug Logging", Settings.Debug, Settings.SetDebug);
-                break;
-        }
         _count = r;
         _labels.Clear();
         for (int i = 0; i < r; i++)
@@ -599,70 +425,6 @@ internal static class SettingsTab
             _labels.Add(string.IsNullOrEmpty(l) ? "" : l);
         }
         _shownHelp = null;
-    }
-
-    private static int _statusRow = -1;
-    private static string _statusShown;
-    private static float _nextStatus;
-    private static Func<string> _status;
-
-    /// <summary>A read-only "Status" row kept current once a second (see Tick).</summary>
-    private static void Status(GameSettingElement row, int index, Func<string> text)
-    {
-        _statusRow = index;
-        _status = text;
-        _statusShown = text();
-        Locked(row, "Status", _statusShown);
-    }
-
-    /// <summary>Keep the page's "Status" row current without rebuilding the page.</summary>
-    private static void UpdateStatusRow()
-    {
-        if (_statusRow < 0 || _statusRow >= _count || _status == null) return;
-        var text = _status();
-        if (text == _statusShown) return;
-        Locked(_view.SettingElements[_statusRow], "Status", text);
-        _statusShown = text;
-    }
-
-    private static float _lastAction = -10f;
-    private static bool Cooldown()
-    {
-        float now = Time.realtimeSinceStartup;
-        if (now - _lastAction < 2f) return false;
-        _lastAction = now;
-        return true;
-    }
-
-    private static string ChallengeStatus()
-    {
-        if (!Challenge.HasSave) return "Load a save";
-        var parts = new List<string>();
-        if (Settings.HardcoreModule.Enabled) parts.Add($"{Challenge.LivesLeft} of {Challenge.LivesTotal} lives");
-        float hp = Challenge.HpFactor;
-        if (Settings.DeathPenaltyModule.Enabled) parts.Add(hp < 0.999f ? $"max HP -{(1f - hp) * 100f:0}%" : "max HP full");
-        return parts.Count == 0 ? "Both modules off" : string.Join(" · ", parts);
-    }
-
-    private static string BloodMoonStatus() =>
-        $"{BloodMoon.KillCount} fallen · {BloodMoon.MinutesLeft:0} min left" + (BloodMoon.NightActive ? " · night!" : "");
-
-    /// <summary>On/off row plus one row per option, all generated from the module definition.</summary>
-    private static void ModulePage(Module m, Func<string, GameSettingElement> next)
-    {
-        Toggle(next(m.Summary), m.Name, m.Enabled, b => Settings.Set(m.Enabled, b));
-        foreach (var o in m.Options)
-        {
-            switch (o)
-            {
-                case BoolOpt b:
-                    Toggle(next(b.Help), b.Label, b.Value, v => Settings.Set(b, v));
-                    break;
-                case FloatOpt f:
-                    Slider(next(f.Help), f.Label, f.Value, f.Min, f.Max, f.Step, f.Format, v => Settings.Set(f, v));
-                    break;
-            }
-        }
     }
 
     private static void BuildPresetRow(GameSettingElement row)
@@ -718,16 +480,6 @@ internal static class SettingsTab
         row.InitValue(Del<Il2CppSystem.Action<bool>>(new Action<bool>(b => apply(b))), value, label);
     }
 
-    private static void Enum(GameSettingElement row, string label, string[] values, int index, Action<int> apply)
-    {
-        row.InitValue(Del<Il2CppSystem.Action<int>>(new Action<int>(i => apply(i))), index, new Il2CppStringArray(values), label);
-    }
-
-    private static void Locked(GameSettingElement row, string label, string reason)
-    {
-        row.InitValue(Del<Il2CppSystem.Action<int>>(new Action<int>(_ => { })), 0, new Il2CppStringArray(new[] { reason }), label, false);
-    }
-
     // ------------------------------------------------------------------ info box
     // A box under the rows explains the selected row (label + help text), styled with the
     // rows' own font. It is a child of the settings view, so it disappears with it.
@@ -751,8 +503,7 @@ internal static class SettingsTab
                     help = $"<b>{_labels[i]}</b>\n{_help[i]}";
                     break;
                 }
-        help ??= "<b>Difficulty Scaling</b>\nDifficulty presets, Elden Ring style backstabs, Blood Moon and Master Mode. " +
-                 "Select a row to see what it does.";
+        help ??= "<b>Difficulty Scaling</b>\nDifficulty presets and multipliers. Select a row to see what it does.";
         if (help == _shownHelp && _box != null && _box.activeSelf) return;
         _shownHelp = help;
         ShowBox(help);

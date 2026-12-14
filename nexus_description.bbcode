@@ -6,37 +6,20 @@ Difficulty scaling mod for AI Limit. Pick a preset or tune every value live from
 
 A MelonLoader mod for [b]AI Limit[/b] that lets you customize game difficulty through presets. Choose from 5 difficulty levels plus a custom preset. Scales monster stats, player stats, crystal drops, fall damage and NG+ enemies.
 
-It is built from [b]modules[/b] you switch on and off individually:
-[list]
-[*][b]Difficulty Scaling[/b] (on) - presets and multipliers
-[*][b]Always Backstab[/b] (off) - Elden Ring style: backstab any normal enemy at any time from behind. Never bosses or mini-bosses
-[*][b]Blood Moon[/b] (off) - like Breath of the Wild / Tears of the Kingdom: enemies you kill stay dead through rests and deaths until the Blood Moon rises
-[*][b]Master Mode[/b] (off) - like Breath of the Wild: enemies regenerate health when you leave them alone
-[*][b]Death Penalty[/b] (off) - dying costs extra crystals and max HP until you rest, and brings the Blood Moon closer
-[*][b]Hardcore Lives[/b] (off) - a limited number of lives per save; bosses give one back; out of lives = run over (nothing is deleted)
-[*][b]Enemy Randomizer[/b] (off) - every enemy rolls its own damage and toughness; some are much stronger Champions
-[/list]
+[b]Looking for Always Backstab, Blood Moon, Master Mode, Death Penalty, Hardcore Lives or the Enemy Randomizer?[/b] Up to v2.x they were part of this mod. From v3.0 they are their own mod, [b]AI Limit Reforge[/b], so Difficulty Scaling is only difficulty scaling. Both work together: install either or both. Reforge takes over your 2.x module settings and save data automatically.
 
-[b]In-Game Menu (v2.0)[/b]
+[b]In-Game Menu[/b]
 
-Open [b]Settings[/b] (title screen or pause menu): there is a new [b]Difficulty Scaling[/b] tab above Quit Game. It is a native page of the game's menu and works with mouse, keyboard and controller. Clicking it swaps the tab column for the mod's own sections, with a Back button to return:
+Open [b]Settings[/b] (title screen or pause menu): there is a [b]Difficulty Scaling[/b] tab above Quit Game. It is a native page of the game's menu and works with mouse, keyboard and controller:
 
 [list]
-[*][b]Modules[/b] - one switch per module
-[*][b]Difficulty[/b] - Difficulty Preset, Enemy Damage / Defense, Player Damage / Defense / Max HP, Crystal Gain, Fall Tolerance, NG+ Enemy Boost
-[*][b]Backstab[/b] - Include Elite Enemies, Ignore No-Backstab Flag, Large Enemies (Experimental), Range, Angle
-[*][b]Blood Moon[/b] - Interval, Blood Moon Night, Night Enemy Damage, Status (fallen enemies, time left), Raise Blood Moon now
-[*][b]Master Mode[/b] - Regen Delay, Regen Speed, Bosses Regenerate
-[*][b]Challenge[/b] - Death Penalty (Extra Crystal Loss, Max HP Loss per Death, Blood Moon Closer), Hardcore Lives (Lives, Bosses Grant a Life), Status, Restore Lives
-[*][b]Randomizer[/b] - Stat Variation, Champion Chance, Champion Strength, Randomize Bosses
-[*][b]General[/b] - Notifications, Test Notification, Debug Logging
+[*][b]Difficulty Scaling[/b] - on/off (off = base game values)
+[*][b]Difficulty Preset[/b] - Story, Easy, Normal, Adept (base game), Hard, Custom
+[*][b]Enemy Damage / Defense, Player Damage / Defense / Max HP, Crystal Gain, Fall Tolerance, NG+ Enemy Boost[/b] - the multipliers
+[*][b]Debug Logging[/b]
 [/list]
 
-A box under the rows explains the selected row. Changes apply immediately (even mid-fight) and are saved automatically. Editing a built-in preset copies it into Custom first. The menu's Restore to Default Settings button resets the current section.
-
-[b]Blood Moon notes:[/b] kills are tracked per save slot in UserData/DifficultyScaling.state. Your game saves are never modified: turn the module off and every enemy is back. Bosses are handled by the game as usual.
-
-[b]Upgrading from AlwaysBackStab:[/b] delete [b]AlwaysBackStab.dll[/b] from Mods/. Its feature is now built in.
+A box under the rows explains the selected row. Changes apply immediately (even mid-fight) and are saved automatically. Editing a built-in preset copies it into Custom first. The menu's Restore to Default Settings button resets the current preset.
 
 [b]v2.0.0 fixes[/b]
 [list]
@@ -68,6 +51,8 @@ Right-click AI Limit in Steam [b]→[/b] Properties [b]→[/b] General [b]→[/b
 [*]Launch the game once: the mod creates its single config file [b]UserData/DifficultyScaling.toml[/b]
 [/list]
 
+[b]Upgrading from v2.x:[/b] the gameplay modules moved to AI Limit Reforge. A copy of your 2.x config is kept as DifficultyScaling.v2.toml the first time this version saves it, for Reforge to take the module settings from.
+
 [b]Upgrading from v1.x:[/b] your old [b]Mods/DifficultyScaling_cfg/[/b] folder is imported automatically on first launch and renamed to DifficultyScaling_cfg.old (safe to delete).
 
 [b]How to Change Difficulty[/b]
@@ -75,12 +60,7 @@ Right-click AI Limit in Steam [b]→[/b] Properties [b]→[/b] General [b]→[/b
 Use the in-game [b]Settings > Difficulty Scaling[/b] tab, or edit [b]UserData/DifficultyScaling.toml[/b] (hand edits are picked up while the game runs):
 
 [code]difficulty = "normal"   # custom | story | easy | normal | adept | hard
-
-[modules]
-difficulty_scaling = true
-always_backstab = false
-blood_moon = false
-master_mode = false
+enabled = true          # false = base game values everywhere
 
 [custom]                # values of the "custom" difficulty
 monster_attack_multiplier = 1.0
@@ -91,18 +71,7 @@ player_hp_multiplier = 1.0
 crystal_multiplier = 1.0
 fall_death_height_multiplier = 1.0
 ng_plus_step = 0.0
-
-[backstab]
-elites = true
-any_enemy = true
-range = 2.5
-
-[blood_moon]
-interval_minutes = 60.0
-
-[master_mode]
-delay_seconds = 6.0
-regen_percent = 0.02[/code]
+[/code]
 
 Moving a slider in-game while a built-in difficulty is selected copies it into Custom first, so the built-in presets never change.
 
@@ -146,6 +115,7 @@ All multipliers are relative to the base game. [b]Adept[/b] is identical to vani
 [b]Changelog[/b]
 
 [list]
+[*][b]v3.0.0[/b] — Always Backstab, Blood Moon and Master Mode moved to the new AI Limit Reforge mod (which takes over their settings and save data); the Settings tab is a single page again; the on/off switch is now [b]enabled[/b] at the top of the file; works side by side with Reforge.
 [*][b]v2.0.0[/b] — Single config file UserData/DifficultyScaling.toml (old folder imported automatically); native Difficulty Scaling tab with sections and row descriptions; modules; Blood Moon game mode; Master Mode regeneration; Elden Ring style backstab in the Settings menu with live editing; merged AlwaysBackStab; fixed knockdown deaths with HP left, scripted boss HP and self-damage being scaled, defense immunity and crystal re-apply; added NG+ enemy scaling.
 [*][b]v1.2.6[/b] — Fixed quoted TOML keys breaking Windows per-user difficulty overrides.
 [*][b]v1.2.5[/b] — Fixed fall death height scaling. Removed GetDeadHigh patch.
@@ -154,7 +124,7 @@ All multipliers are relative to the base game. [b]Adept[/b] is identical to vani
 
 [b]Debug Logging[/b]
 
-Toggle [b]Debug Logging[/b] in Difficulty Scaling > General, or set [b]debug = true[/b] in [b]DifficultyScaling.toml[/b], for verbose logging in the MelonLoader console. The mod also writes [b]UserData/DifficultyScaling.log[/b] each launch; attach it to bug reports.
+Toggle [b]Debug Logging[/b] in the Difficulty Scaling tab, or set [b]debug = true[/b] in [b]DifficultyScaling.toml[/b], for verbose logging in the MelonLoader console. The mod also writes [b]UserData/DifficultyScaling.log[/b] each launch; attach it to bug reports.
 
 [b]Source Code[/b]
 

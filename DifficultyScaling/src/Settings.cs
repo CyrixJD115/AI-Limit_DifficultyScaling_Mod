@@ -89,7 +89,7 @@ public sealed class Preset
 /// <summary>
 /// All runtime settings, stored in ONE file: UserData/DifficultyScaling.toml.
 /// Built-in presets are defined here in code; the file holds the selected preset, the
-/// Custom preset's values, backstab and UI options and Windows per-user overrides.
+/// Custom preset's values, UI options and Windows per-user overrides.
 /// Everything is editable by hand or from the in-game Settings &gt; Difficulty tab, and
 /// in-game changes are written back (debounced, atomic).
 /// </summary>
@@ -116,92 +116,29 @@ public static class Settings
     /// <summary>Live values used by every patch. Never null.</summary>
     public static ScalingValues Current { get; private set; } = new();
 
-    /// <summary>Multipliers actually applied: base game values while the module is off.</summary>
-    public static ScalingValues Effective => ScalingModule.Enabled ? Current : Identity;
+    /// <summary>Multipliers actually applied: base game values while scaling is switched off.</summary>
+    public static ScalingValues Effective => Enabled ? Current : Identity;
     private static readonly ScalingValues Identity = new();
 
+    /// <summary>Master switch: off = base game values, whatever preset is selected.</summary>
+    public static bool Enabled = true;
     public static bool Debug;
-    public static bool Notifications = true;
     public static bool SettingsTabEnabled = true;
 
-    // ------------------------------------------------------------------ modules
-
-    public static readonly Module ScalingModule = new("difficulty_scaling", "Difficulty Scaling", true,
-        "Scales damage, defense, max HP, crystals and fall damage with the selected difficulty. " +
-        "Off = base game values everywhere, whatever preset is selected.");
-
-    public static readonly Module BackstabModule = new("always_backstab", "Always Backstab", false,
-        "Elden Ring style backstabs: get behind any normal enemy and press attack to backstab it, " +
-        "even after it has noticed you. Bosses and mini-bosses can never be backstabbed.")
-        { Section = "backstab" };
-    public static readonly BoolOpt BackstabElites = BackstabModule.Add(new BoolOpt("elites", "Include Elite Enemies", true,
-        "Elite enemies (stronger named variants) can be backstabbed as well. Bosses never can."));
-    public static readonly BoolOpt BackstabAnyEnemy = BackstabModule.Add(new BoolOpt("any_enemy", "Ignore No-Backstab Flag", true,
-        "Also enemies the game normally never lets you backstab, as long as they have a backstab animation. " +
-        "Off = only enemies the game allows, but at any time."));
-    public static readonly BoolOpt BackstabForce = BackstabModule.Add(new BoolOpt("force_all", "Large Enemies (Experimental)", false,
-        "Experimental: also large enemies and enemies without a backstab animation. Animations may look wrong."));
-    public static readonly FloatOpt BackstabRange = BackstabModule.Add(new FloatOpt("range", "Backstab Range", 2.5f, 1f, 5f, 0.25f,
-        v => FloatOpt.Num(v, " m"), "How close behind the enemy you must be, in metres. The game's own value is about 2 m."));
-    public static readonly FloatOpt BackstabAngle = BackstabModule.Add(new FloatOpt("angle", "Backstab Angle", 40f, 10f, 90f, 5f,
-        v => FloatOpt.Num(v, "°"), "How far from straight behind the enemy you may stand, in degrees."));
-
-    public static readonly Module BloodMoonModule = new("blood_moon", "Blood Moon", false,
-        "Enemies you kill stay dead when you rest or die, until the Blood Moon rises after a set amount of play time " +
-        "and brings every fallen enemy back. Bosses are not affected. The kill list is kept per save slot.");
-    public static readonly FloatOpt BloodMoonInterval = BloodMoonModule.Add(new FloatOpt("interval_minutes", "Blood Moon Interval", 60f, 10f, 240f, 5f,
-        v => FloatOpt.Num(v, " min"), "Minutes of play time (menus and loading excluded) between two Blood Moons."));
-
-    public static readonly FloatOpt BloodMoonNight = BloodMoonModule.Add(new FloatOpt("night_minutes", "Blood Moon Night", 5f, 0f, 30f, 1f,
-        v => v <= 0.0001f ? "Off" : FloatOpt.Num(v, " min"), "Minutes of play after the Blood Moon rises during which enemies hit harder. Off = no empowered night."));
-    public static readonly FloatOpt BloodMoonFury = BloodMoonModule.Add(new FloatOpt("night_damage", "Night Enemy Damage", 0.25f, 0f, 1f, 0.05f,
-        v => "+" + FloatOpt.Pct(v), "Extra damage enemies deal during a Blood Moon Night, on top of the difficulty."));
-
-    public static readonly Module MasterModeModule = new("master_mode", "Master Mode", false,
-        "Enemies slowly regenerate health when they have not been hit for a few seconds, like Master Mode in " +
-        "Breath of the Wild. Keep up the pressure or lose your progress.");
-    public static readonly FloatOpt RegenDelay = MasterModeModule.Add(new FloatOpt("delay_seconds", "Regen Delay", 6f, 1f, 30f, 1f,
-        v => FloatOpt.Num(v, " s"), "Seconds an enemy must go without being hit before it starts to heal."));
-    public static readonly FloatOpt RegenRate = MasterModeModule.Add(new FloatOpt("regen_percent", "Regen Speed", 0.02f, 0.005f, 0.1f, 0.005f,
-        v => (v * 100f).ToString("0.#", CultureInfo.InvariantCulture) + "% / s", "Share of its max HP an enemy heals per second while regenerating."));
-    public static readonly BoolOpt RegenBosses = MasterModeModule.Add(new BoolOpt("bosses", "Bosses Regenerate", false,
-        "Bosses and mini-bosses regenerate too. Very hard."));
-
-    public static readonly Module DeathPenaltyModule = new("death_penalty", "Death Penalty", false,
-        "Dying costs more: extra crystals, a share of your max HP until you rest at a save point, " +
-        "and (with Blood Moon on) the next Blood Moon comes sooner.");
-    public static readonly FloatOpt PenaltyCrystals = DeathPenaltyModule.Add(new FloatOpt("crystal_loss", "Extra Crystal Loss", 0.25f, 0f, 1f, 0.05f,
-        v => v <= 0.0001f ? "Off" : FloatOpt.Pct(v), "Share of the crystals you carry that is lost on death, on top of what the game itself takes."));
-    public static readonly FloatOpt PenaltyMaxHp = DeathPenaltyModule.Add(new FloatOpt("max_hp_loss", "Max HP Loss per Death", 0.1f, 0f, 0.25f, 0.05f,
-        v => v <= 0.0001f ? "Off" : "-" + FloatOpt.Pct(v), "Every death lowers your max HP by this much (down to half). Resting at a save point restores it."));
-    public static readonly FloatOpt PenaltyMoon = DeathPenaltyModule.Add(new FloatOpt("blood_moon_minutes", "Blood Moon Closer", 5f, 0f, 30f, 1f,
-        v => v <= 0.0001f ? "Off" : "-" + FloatOpt.Num(v, " min"), "With the Blood Moon module on, every death brings the next Blood Moon this many minutes closer."));
-
-    public static readonly Module HardcoreModule = new("hardcore", "Hardcore Lives", false,
-        "Each save has a limited number of lives. When the last one is lost the run is over and you return to the " +
-        "title screen; the save then stays locked while this module is on. Nothing is deleted: raise Lives or turn " +
-        "the module off to continue.");
-    public static readonly FloatOpt Lives = HardcoreModule.Add(new FloatOpt("lives", "Lives", 3f, 1f, 20f, 1f,
-        v => FloatOpt.Num(v, ""), "How many deaths a save can take. The run ends on the last one."));
-    public static readonly BoolOpt BossLives = HardcoreModule.Add(new BoolOpt("boss_lives", "Bosses Grant a Life", true,
-        "Defeating a boss or mini-boss gives back one lost life."));
-
-    public static readonly Module RandomizerModule = new("randomizer", "Enemy Randomizer", false,
-        "Every enemy rolls its own damage and toughness, so no two fights are the same. Some become Champions: much " +
-        "stronger, announced with a message. Enemies roll again when they respawn.");
-    public static readonly FloatOpt RandVariation = RandomizerModule.Add(new FloatOpt("variation", "Stat Variation", 0.25f, 0f, 0.5f, 0.05f,
-        v => v <= 0.0001f ? "Off" : "±" + FloatOpt.Pct(v), "How far an enemy's damage and toughness may differ from normal, either way."));
-    public static readonly FloatOpt ChampionChance = RandomizerModule.Add(new FloatOpt("champion_chance", "Champion Chance", 0.1f, 0f, 0.5f, 0.05f,
-        v => v <= 0.0001f ? "Off" : FloatOpt.Pct(v), "Chance that an enemy is a Champion."));
-    public static readonly FloatOpt ChampionPower = RandomizerModule.Add(new FloatOpt("champion_power", "Champion Strength", 0.5f, 0.25f, 2f, 0.25f,
-        v => "+" + FloatOpt.Pct(v), "Extra damage and toughness of a Champion."));
-    public static readonly BoolOpt RandBosses = RandomizerModule.Add(new BoolOpt("bosses", "Randomize Bosses", false,
-        "Bosses and mini-bosses roll too (they never become Champions)."));
-
-    public static readonly List<Module> Modules = new()
-        { ScalingModule, BackstabModule, BloodMoonModule, MasterModeModule, DeathPenaltyModule, HardcoreModule, RandomizerModule };
-
-    public static bool BackstabEnabled => BackstabModule.Enabled;
+    /// <summary>
+    /// Up to 2.x this mod also had Always Backstab, Blood Moon, Master Mode, Death Penalty,
+    /// Hardcore Lives and the Enemy Randomizer. They are now the AI Limit Reforge mod, which
+    /// takes their settings from this file (or from the DifficultyScaling.v2.toml copy made
+    /// before this mod first rewrites it). Names of the ones that were switched on:
+    /// </summary>
+    public static readonly List<string> MovedModulesOn = new();
+    private static bool _hasV2Sections;
+    private static readonly (string Key, string Name)[] MovedModules =
+    {
+        ("always_backstab", "Always Backstab"), ("blood_moon", "Blood Moon"), ("master_mode", "Master Mode"),
+        ("death_penalty", "Death Penalty"), ("hardcore", "Hardcore Lives"), ("randomizer", "Enemy Randomizer"),
+    };
+    private static readonly string[] MovedSections = { "backstab", "blood_moon", "master_mode", "death_penalty", "hardcore", "randomizer" };
 
     /// <summary>
     /// Troubleshooting only (not written unless present): [advanced] disable = "token,token".
@@ -242,8 +179,7 @@ public static class Settings
         ActiveIndex = FindPreset("normal");
         Presets[CustomIndex].Values = new ScalingValues();
         Current = Active.Values.Clone();
-        Debug = false; Notifications = true; SettingsTabEnabled = true;
-        foreach (var m in Modules) { m.Enabled.Reset(); m.ResetOptions(); }
+        Enabled = true; Debug = false; SettingsTabEnabled = true;
         _userLines = new List<string>();
         Write();
         Reload();
@@ -258,16 +194,13 @@ public static class Settings
 
         Presets[CustomIndex].Values = ScalingValues.FromToml(TomlConfig.Section(all, "custom"));
 
-        Notifications = TomlConfig.GetBool(root, "notifications", true);
+        // 2.x kept the switch as [modules] difficulty_scaling.
         var mods = TomlConfig.Section(all, "modules");
-        foreach (var m in Modules)
-        {
-            var sec = TomlConfig.Section(all, m.Section);
-            m.Enabled.Read(mods);
-            // v2.0 pre-release files kept the switch inside the module's own section.
-            if (!mods.ContainsKey(m.Key) && sec.ContainsKey("enabled")) m.Enabled.Value = TomlConfig.GetBool(sec, "enabled", m.Enabled.Default);
-            foreach (var o in m.Options) o.Read(sec);
-        }
+        Enabled = TomlConfig.GetBool(root, "enabled", TomlConfig.GetBool(mods, "difficulty_scaling", true));
+        MovedModulesOn.Clear();
+        foreach (var (key, name) in MovedModules)
+            if (TomlConfig.GetBool(mods, key, false)) MovedModulesOn.Add(name);
+        _hasV2Sections = MovedModules.Any(m => mods.ContainsKey(m.Key)) || MovedSections.Any(x => TomlConfig.Section(all, x).Count > 0);
 
         SettingsTabEnabled = TomlConfig.GetBool(TomlConfig.Section(all, "ui"), "settings_tab", true);
         _advanced = TomlConfig.RawSection(ConfigPath, "advanced");
@@ -320,8 +253,7 @@ public static class Settings
         var c = Current;
         return $"EnemyAtk x{c.MonsterAttack} | EnemyDef x{c.MonsterDefense} | PlayerAtk x{c.PlayerAttack} | " +
                $"PlayerDef x{c.PlayerDefense} | PlayerHP x{c.PlayerHp} | Crystal x{c.Crystal} | " +
-               $"FallHeight x{c.FallHeight} | NG+Step {c.NgPlusStep} | Modules: " +
-               string.Join(", ", Modules.Select(m => m.Name + (m.Enabled ? " on" : " off")));
+               $"FallHeight x{c.FallHeight} | NG+Step {c.NgPlusStep}" + (Enabled ? "" : " | scaling OFF (base game values)");
     }
 
     // ------------------------------------------------------------------ mutate
@@ -347,26 +279,14 @@ public static class Settings
         MarkDirty();
     }
 
-    public static void Set(BoolOpt o, bool v)
+    public static void SetEnabled(bool value)
     {
-        if (o.Value == v) return;
-        o.Value = v;
-        MelonLogger.Msg($"{LOG} {o.Label} -> {(v ? "on" : "off")}");
-        MarkDirty();
-    }
-
-    public static void Set(FloatOpt o, float v)
-    {
-        if (Math.Abs(o.Value - v) < 1e-5f) return;
-        o.Value = v;
-        if (Debug) MelonLogger.Msg($"{LOG} {o.Label} -> {o.Format(v)}");
+        if (Enabled == value) return;
+        Enabled = value;
+        MelonLogger.Msg($"{LOG} Difficulty Scaling -> {(value ? "on" : "off (base game values)")}");
         MarkDirty();
     }
     public static void SetDebug(bool value) { Debug = value; MarkDirty(); }
-    public static void SetNotifications(bool value) { Notifications = value; MarkDirty(); }
-
-    /// <summary>Reset a module page: its options back to defaults (the on/off switch is kept).</summary>
-    public static void ResetModule(Module m) { m.ResetOptions(); MarkDirty(); }
 
     /// <summary>The menu's Reset button: Custom goes back to base game values, a built-in preset to its defaults.</summary>
     public static void ResetActive()
@@ -431,6 +351,7 @@ public static class Settings
 
     private static void Write()
     {
+        BackUpV2Sections();
         var users = new List<string>(_userLines);
         string globalDifficulty = Active.Key;
         if (UserKey != null)
@@ -465,28 +386,17 @@ public static class Settings
         sb.AppendLine("# custom | story | easy | normal | adept (= base game) | hard");
         sb.AppendLine($"difficulty = {TomlConfig.Q(globalDifficulty)}");
         sb.AppendLine();
+        sb.AppendLine("# false = base game values everywhere, whatever difficulty is selected");
+        sb.AppendLine($"enabled = {TomlConfig.B(Enabled)}");
+        sb.AppendLine();
         sb.AppendLine("# Verbose logging in the MelonLoader console");
         sb.AppendLine($"debug = {TomlConfig.B(Debug)}");
-        sb.AppendLine("# On-screen messages (e.g. \"The Blood Moon rises\")");
-        sb.AppendLine($"notifications = {TomlConfig.B(Notifications)}");
-        sb.AppendLine();
-        sb.AppendLine("# Switch whole features on or off. Each one's options are in its own section below.");
-        sb.AppendLine("[modules]");
-        foreach (var m in Modules) Line(sb, $"{m.Key} = {TomlConfig.B(m.Enabled)}", m.Name);
         sb.AppendLine();
         sb.AppendLine("# Values of the \"custom\" difficulty. Moving a slider in-game while another");
         sb.AppendLine("# difficulty is selected copies that difficulty here and switches to custom.");
         sb.AppendLine("[custom]");
         Presets[CustomIndex].Values.AppendToml(sb);
         sb.AppendLine();
-        foreach (var m in Modules)
-        {
-            if (m.Options.Count == 0) continue;
-            sb.AppendLine($"# {m.Name}");
-            sb.AppendLine($"[{m.Section}]");
-            foreach (var o in m.Options) o.AppendToml(sb);
-            sb.AppendLine();
-        }
         sb.AppendLine("[ui]");
         Line(sb, $"settings_tab = {TomlConfig.B(SettingsTabEnabled)}", "Difficulty Scaling tab in the game's Settings menu");
         sb.AppendLine();
@@ -501,6 +411,26 @@ public static class Settings
         }
         TomlConfig.WriteAtomic(ConfigPath, sb.ToString());
         try { _knownWrite = File.GetLastWriteTimeUtc(ConfigPath); } catch { }
+    }
+
+    /// <summary>
+    /// The first rewrite drops the 2.x feature sections (they belong to AI Limit Reforge now):
+    /// keep a copy of the file as it was, for Reforge to take them over from.
+    /// </summary>
+    private static void BackUpV2Sections()
+    {
+        if (!_hasV2Sections) return;
+        _hasV2Sections = false;
+        try
+        {
+            var backup = Path.Combine(Path.GetDirectoryName(ConfigPath)!, "DifficultyScaling.v2.toml");
+            if (File.Exists(ConfigPath) && !File.Exists(backup))
+            {
+                File.Copy(ConfigPath, backup);
+                MelonLogger.Msg($"{LOG} Kept your 2.x module settings in {Path.GetFileName(backup)} for AI Limit Reforge");
+            }
+        }
+        catch (Exception ex) { MelonLogger.Warning($"{LOG} Could not back up the 2.x module settings: {ex.Message}"); }
     }
 
     private static void Line(StringBuilder sb, string kv, string comment) => sb.AppendLine(kv.PadRight(40) + "# " + comment);
