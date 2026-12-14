@@ -7,64 +7,40 @@
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <LangVersion>latest</LangVersion>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Interop assemblies reference each other at many versions; silence the noise. -->
+    <NoWarn>$(NoWarn);MSB3277;CS8632</NoWarn>
+  </PropertyGroup>
+
+  <!--
+    Paths. Override on the command line if your install differs, e.g.
+      dotnet build -c Release -p:GameDir="/path/to/AI Limit"
+    InteropDir defaults to the assemblies MelonLoader generates on first launch.
+    Before the first launch you can point it at any generated set:
+      dotnet build -c Release -p:InteropDir=/path/to/interop
+  -->
+  <PropertyGroup>
+    <GameDir Condition="'$(GameDir)' == ''">/mnt/gamingex/Steam/steamapps/common/AI Limit</GameDir>
+    <MelonDir Condition="'$(MelonDir)' == ''">$(GameDir)/MelonLoader/net6</MelonDir>
+    <InteropDir Condition="'$(InteropDir)' == ''">$(GameDir)/MelonLoader/Il2CppAssemblies</InteropDir>
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="src\EasyMod.cs" />
-    <Compile Include="src\TomlConfig.cs" />
+    <Compile Include="src\*.cs" />
   </ItemGroup>
 
   <ItemGroup>
-    <Reference Include="MelonLoader">
-      <HintPath>/mnt/gaming/Steam/steamapps/common/AI Limit/MelonLoader/net6/MelonLoader.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="0Harmony">
-      <HintPath>/mnt/gaming/Steam/steamapps/common/AI Limit/MelonLoader/net6/0Harmony.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Il2CppInterop.Runtime">
-      <HintPath>/mnt/gaming/Steam/steamapps/common/AI Limit/MelonLoader/net6/Il2CppInterop.Runtime.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Assembly-CSharp">
-      <HintPath>/mnt/gaming/Steam/steamapps/common/AI Limit/MelonLoader/Il2CppAssemblies/Assembly-CSharp.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Il2Cppmscorlib">
-      <HintPath>/mnt/gaming/Steam/steamapps/common/AI Limit/MelonLoader/Il2CppAssemblies/Il2Cppmscorlib.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Il2CppSystem">
-      <HintPath>/mnt/gaming/Steam/steamapps/common/AI Limit/MelonLoader/Il2CppAssemblies/Il2CppSystem.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Il2CppUnityEngine">
-      <HintPath>/mnt/gaming/Steam/steamapps/common/AI Limit/MelonLoader/Il2CppAssemblies/Il2CppUnityEngine.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Il2CppUnityEngine.CoreModule">
-      <HintPath>/mnt/gaming/Steam/steamapps/common/AI Limit/MelonLoader/Il2CppAssemblies/Il2CppUnityEngine.CoreModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.CoreModule">
-      <HintPath>/mnt/gaming/Steam/steamapps/common/AI Limit/MelonLoader/Il2CppAssemblies/UnityEngine.CoreModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Il2CppSenseGame.Logic">
-      <HintPath>/mnt/gaming/Steam/steamapps/common/AI Limit/MelonLoader/Il2CppAssemblies/Il2CppSenseGame.Logic.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Il2CppSenseGame.Build">
-      <HintPath>/mnt/gaming/Steam/steamapps/common/AI Limit/MelonLoader/Il2CppAssemblies/Il2CppSenseGame.Build.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Il2CppSenseGame.Event">
-      <HintPath>/mnt/gaming/Steam/steamapps/common/AI Limit/MelonLoader/Il2CppAssemblies/Il2CppSenseGame.Event.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Il2CppSenseGame.MonoEx">
-      <HintPath>/mnt/gaming/Steam/steamapps/common/AI Limit/MelonLoader/Il2CppAssemblies/Il2CppSenseGame.MonoEx.dll</HintPath>
+    <Reference Include="MelonLoader"><HintPath>$(MelonDir)/MelonLoader.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(MelonDir)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Runtime"><HintPath>$(MelonDir)/Il2CppInterop.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Common"><HintPath>$(MelonDir)/Il2CppInterop.Common.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InteropRef Include="Assembly-CSharp;Il2Cppmscorlib;Il2CppSystem;Il2CppSystem.Core;Il2CppSenseGame.Logic;Il2CppSenseGame.Build;Il2CppSenseGame.Event;Il2CppSenseGame.MonoEx;UnityEngine;UnityEngine.CoreModule;UnityEngine.UI;UnityEngine.UIModule;UnityEngine.TextRenderingModule;UnityEngine.PhysicsModule;UnityEngine.InputLegacyModule;Unity.TextMeshPro" />
+    <Reference Include="@(InteropRef)">
+      <HintPath>$(InteropDir)/%(Identity).dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Generates compile-time Il2Cpp interop assemblies from an Il2CppDumper DummyDll folder,
+    using the Il2CppInterop.Generator that ships with MelonLoader. Lets the mod build right
+    after a game update, before MelonLoader has generated its own assemblies in-game.
+
+      dotnet run -c Release -p:GameDir="/path/to/AI Limit" (double-dash) DummyDllDir OutDir ScratchDir
+
+    Then build the mod with -p:InteropDir=<out dir>. At runtime MelonLoader uses its own
+    generated assemblies; the names match because the same generator version is used.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);MSB3277</NoWarn>
+    <GameDir Condition="'$(GameDir)' == ''">/mnt/gamingex/Steam/steamapps/common/AI Limit</GameDir>
+    <ML>$(GameDir)/MelonLoader/net6</ML>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Il2CppInterop.Generator"><HintPath>$(ML)/Il2CppInterop.Generator.dll</HintPath></Reference>
+    <Reference Include="Il2CppInterop.Common"><HintPath>$(ML)/Il2CppInterop.Common.dll</HintPath></Reference>
+    <Reference Include="AsmResolver"><HintPath>$(ML)/AsmResolver.dll</HintPath></Reference>
+    <Reference Include="AsmResolver.DotNet"><HintPath>$(ML)/AsmResolver.DotNet.dll</HintPath></Reference>
+    <Reference Include="AsmResolver.PE"><HintPath>$(ML)/AsmResolver.PE.dll</HintPath></Reference>
+    <Reference Include="AsmResolver.PE.File"><HintPath>$(ML)/AsmResolver.PE.File.dll</HintPath></Reference>
+    <Reference Include="MonoMod.Backports"><HintPath>$(ML)/MonoMod.Backports.dll</HintPath></Reference>
+    <Reference Include="Iced"><HintPath>$(ML)/Iced.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>$(ML)/Microsoft.Extensions.Logging.Abstractions.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

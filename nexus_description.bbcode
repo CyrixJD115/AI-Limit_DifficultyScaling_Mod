@@ -2,9 +2,44 @@
 
 [b]AI Limit - Difficulty Scaling[/b]
 
-Difficulty scaling mod for AI Limit. Pick a preset, drop it in, play.
+Difficulty scaling mod for AI Limit. Pick a preset or tune every value live from the game's own Settings menu.
 
-A MelonLoader mod for [b]AI Limit[/b] that lets you customize game difficulty through presets. Choose from 5 difficulty levels plus a custom preset. Scales monster stats, player stats, crystal drops, and fall death height.
+A MelonLoader mod for [b]AI Limit[/b] that lets you customize game difficulty through presets. Choose from 5 difficulty levels plus a custom preset. Scales monster stats, player stats, crystal drops, fall damage and NG+ enemies.
+
+It is built from [b]modules[/b] you switch on and off individually:
+[list]
+[*][b]Difficulty Scaling[/b] (on) - presets and multipliers
+[*][b]Always Backstab[/b] (off) - Elden Ring style: backstab any normal enemy at any time from behind. Never bosses or mini-bosses
+[*][b]Blood Moon[/b] (off) - like Breath of the Wild / Tears of the Kingdom: enemies you kill stay dead through rests and deaths until the Blood Moon rises
+[*][b]Master Mode[/b] (off) - like Breath of the Wild: enemies regenerate health when you leave them alone
+[/list]
+
+[b]In-Game Menu (v2.0)[/b]
+
+Open [b]Settings[/b] (title screen or pause menu): there is a new [b]Difficulty Scaling[/b] tab above Quit Game. It is a native page of the game's menu and works with mouse, keyboard and controller. Its first row, [b]Section[/b], switches between sub-pages:
+
+[list]
+[*][b]Modules[/b] - one switch per module
+[*][b]Difficulty[/b] - Difficulty Preset, Enemy Damage / Defense, Player Damage / Defense / Max HP, Crystal Gain, Fall Tolerance, NG+ Enemy Boost
+[*][b]Backstab[/b] - Include Elite Enemies, Ignore No-Backstab Flag, Large Enemies (Experimental), Range, Angle
+[*][b]Blood Moon[/b] - Interval, Status (fallen enemies, time left), Raise Blood Moon now
+[*][b]Master Mode[/b] - Regen Delay, Regen Speed, Bosses Regenerate
+[*][b]General[/b] - Notifications, Test Notification, Debug Logging
+[/list]
+
+A box under the rows explains the selected row. Changes apply immediately (even mid-fight) and are saved automatically. Editing a built-in preset copies it into Custom first. The menu's Restore to Default Settings button resets the current section.
+
+[b]Blood Moon notes:[/b] kills are tracked per save slot in UserData/DifficultyScaling.state. Your game saves are never modified: turn the module off and every enemy is back. Bosses are handled by the game as usual.
+
+[b]Upgrading from AlwaysBackStab:[/b] delete [b]AlwaysBackStab.dll[/b] from Mods/. Its feature is now built in.
+
+[b]v2.0.0 fixes[/b]
+[list]
+[*]No more dying to a knockdown hit with HP left when enemy damage is scaled
+[*]Player damage no longer scales scripted boss HP events; enemy damage no longer scales HP-cost spells or death planes
+[*]High defense multipliers can no longer make anyone immune; weaknesses shrink with more defense
+[*]Crystal multiplier re-applies live with correct rounding
+[/list]
 
 [b]Requirements[/b]
 
@@ -24,47 +59,57 @@ Right-click AI Limit in Steam [b]→[/b] Properties [b]→[/b] General [b]→[/b
 
 [list]
 [*]Download and install MelonLoader for AI Limit if you haven't already
-[*]Copy [b]DifficultyScaling.dll[/b] and the [b]DifficultyScaling_cfg/[/b] folder into your game's [b]Mods/[/b] directory:
+[*]Copy [b]DifficultyScaling.dll[/b] into your game's [b]Mods/[/b] folder
+[*]Launch the game once: the mod creates its single config file [b]UserData/DifficultyScaling.toml[/b]
 [/list]
 
-[code]<game>/Mods/
-    DifficultyScaling.dll
-    DifficultyScaling_cfg/
-        config.toml
-        Difficulty/
-            00_custom/scaling.toml
-            01_story/scaling.toml
-            02_easy/scaling.toml
-            03_normal/scaling.toml
-            04_adept/scaling.toml
-            05_hard/scaling.toml[/code]
+[b]Upgrading from v1.x:[/b] your old [b]Mods/DifficultyScaling_cfg/[/b] folder is imported automatically on first launch and renamed to DifficultyScaling_cfg.old (safe to delete).
 
 [b]How to Change Difficulty[/b]
 
-Edit [b]DifficultyScaling_cfg/config.toml[/b] and set the [b]difficulty[/b] value:
+Use the in-game [b]Settings > Difficulty Scaling[/b] tab, or edit [b]UserData/DifficultyScaling.toml[/b] (hand edits are picked up while the game runs):
 
-[code]difficulty = "03_normal"[/code]
+[code]difficulty = "normal"   # custom | story | easy | normal | adept | hard
 
-Supports preset name or number (case-insensitive):
+[modules]
+difficulty_scaling = true
+always_backstab = false
+blood_moon = false
+master_mode = false
 
-[list]
-[*][b]00[/b] or [b]custom[/b] — Custom (edit the TOML yourself)
-[*][b]01[/b] or [b]story[/b] — Story
-[*][b]02[/b] or [b]easy[/b] — Easy
-[*][b]03[/b] or [b]normal[/b] — Normal
-[*][b]04[/b] or [b]adept[/b] — Adept (base game values)
-[*][b]05[/b] or [b]hard[/b] — Hard
-[/list]
+[custom]                # values of the "custom" difficulty
+monster_attack_multiplier = 1.0
+monster_defense_multiplier = 1.0
+player_attack_multiplier = 1.0
+player_defense_multiplier = 1.0
+player_hp_multiplier = 1.0
+crystal_multiplier = 1.0
+fall_death_height_multiplier = 1.0
+ng_plus_step = 0.0
+
+[backstab]
+elites = true
+any_enemy = true
+range = 2.5
+
+[blood_moon]
+interval_minutes = 60.0
+
+[master_mode]
+delay_seconds = 6.0
+regen_percent = 0.02[/code]
+
+Moving a slider in-game while a built-in difficulty is selected copies it into Custom first, so the built-in presets never change.
 
 [b]Multi-User (Windows Only)[/b]
 
-If multiple people share the same PC, you can set per-user overrides in [b]config.toml[/b]:
+If multiple people share the same PC, you can set per-user overrides in [b]DifficultyScaling.toml[/b]:
 
-[code]difficulty = "03_normal"
+[code]difficulty = "normal"
 
 [users]
-Alice = "01_story"
-Bob = "05_hard"[/code]
+Alice = "story"
+Bob = "hard"[/code]
 
 The mod detects the Windows username and loads that user's preset. Users not listed fall back to the default.
 
@@ -89,24 +134,14 @@ All multipliers are relative to the base game. [b]Adept[/b] is identical to vani
 [*][b]Player Def[/b] — multiplies your defense stats (damage reduction, resistances)
 [*][b]Player HP[/b] — multiplies your max HP
 [*][b]Crystal[/b] — multiplies crystal drops from enemies
-[*][b]Fall Height[/b] — multiplies the height threshold before fall death triggers (does not affect the 15-second void timer)
+[*][b]Fall Height[/b] — higher survives longer falls (does not affect the 15-second void timer)
+[*][b]NG+ step[/b] — extra enemy damage and defense per NG+ cycle (0.1 = +10%), off by default
 [/list]
-
-[b]Custom Preset[/b]
-
-Edit [b]DifficultyScaling_cfg/Difficulty/00_custom/scaling.toml[/b] with your own values, then set [b]config.toml[/b] to [b]difficulty = "00"[/b] or [b]difficulty = "custom"[/b]:
-
-[code]monster_attack_multiplier = 0.80
-monster_defense_multiplier = 0.85
-player_attack_multiplier = 1.05
-player_defense_multiplier = 1.05
-player_hp_multiplier = 1.2
-crystal_multiplier = 1.0
-fall_death_height_multiplier = 1.0[/code]
 
 [b]Changelog[/b]
 
 [list]
+[*][b]v2.0.0[/b] — Single config file UserData/DifficultyScaling.toml (old folder imported automatically); native Difficulty Scaling tab with sections and row descriptions; modules; Blood Moon game mode; Master Mode regeneration; Elden Ring style backstab in the Settings menu with live editing; merged AlwaysBackStab; fixed knockdown deaths with HP left, scripted boss HP and self-damage being scaled, defense immunity and crystal re-apply; added NG+ enemy scaling.
 [*][b]v1.2.6[/b] — Fixed quoted TOML keys breaking Windows per-user difficulty overrides.
 [*][b]v1.2.5[/b] — Fixed fall death height scaling. Removed GetDeadHigh patch.
 [*][b]v1.2.4[/b] — Migrated to config.toml with Windows multi-user support.
@@ -114,7 +149,7 @@ fall_death_height_multiplier = 1.0[/code]
 
 [b]Debug Logging[/b]
 
-Add [b]debug = true[/b] to any preset's [b]scaling.toml[/b] to enable verbose logging in the MelonLoader console.
+Toggle [b]Debug Logging[/b] in Difficulty Scaling > General, or set [b]debug = true[/b] in [b]DifficultyScaling.toml[/b], for verbose logging in the MelonLoader console. The mod also writes [b]UserData/DifficultyScaling.log[/b] each launch; attach it to bug reports.
 
 [b]Source Code[/b]
 

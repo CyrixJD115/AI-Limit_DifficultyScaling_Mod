@@ -3,13 +3,18 @@
 
 Usage:
   python3 release.py              # build & zip DifficultyScaling
-  python3 release.py 1.2.7        # build & zip with explicit version
+  python3 release.py 2.0.0        # build & zip with explicit version
+
+Environment (optional):
+  GAME_DIR=/path/to/AI Limit      # game install (default: the path in the csproj)
+  INTEROP_DIR=/path/to/interop    # Il2Cpp interop assemblies to compile against
+                                  # (default: <game>/MelonLoader/Il2CppAssemblies)
 
 Zip structure:
-  DifficultyScaling.dll
-  DifficultyScaling_cfg/config.toml
-  DifficultyScaling_cfg/Difficulty/01_story/scaling.toml
-  ...
+  DifficultyScaling.dll      (goes in <game>/Mods/)
+The mod creates its single config file, <game>/UserData/DifficultyScaling.toml, on first
+launch (importing an old Mods/DifficultyScaling_cfg/ folder if present). It is not shipped,
+so updating the mod never overwrites a player's settings.
 Output: Proj/Release/DifficultyScaling_v<version>.zip
 """
 
@@ -48,25 +53,27 @@ def get_version() -> str:
 def build():
     proj = os.path.join(HERE, "DifficultyScaling")
     print(f">>> Building {proj} ...")
+    cmd = ["dotnet", "build", "-c", "Release", "-nologo", "-v", "q"]
+    if os.environ.get("GAME_DIR"):
+        cmd.append(f"-p:GameDir={os.environ['GAME_DIR']}")
+    if os.environ.get("INTEROP_DIR"):
+        cmd.append(f"-p:InteropDir={os.environ['INTEROP_DIR']}")
     res = subprocess.run(
-        ["dotnet", "build", "-c", "Release", "-nologo", "-v", "q"],
+        cmd,
         cwd=proj,
         capture_output=True,
         text=True,
     )
     if res.returncode != 0:
+        print(res.stdout, file=sys.stderr)
         print(res.stderr, file=sys.stderr)
         die("Build failed")
 
 
 def package(version: str):
     dll_path = os.path.join(HERE, "DifficultyScaling", "bin", "Release", "net6.0", "DifficultyScaling.dll")
-    cfg_dir = os.path.join(HERE, "DifficultyScaling_cfg")
-
     if not os.path.isfile(dll_path):
         die(f"Build artifact not found: {dll_path}")
-    if not os.path.isdir(cfg_dir):
-        die(f"Config directory not found: {cfg_dir}")
 
     os.makedirs(RELEASE_DIR, exist_ok=True)
     zip_name = f"DifficultyScaling_v{version}.zip"
@@ -75,7 +82,6 @@ def package(version: str):
     tmp = tempfile.mkdtemp()
     try:
         shutil.copy2(dll_path, os.path.join(tmp, "DifficultyScaling.dll"))
-        shutil.copytree(cfg_dir, os.path.join(tmp, "DifficultyScaling_cfg"))
 
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
             for root, _dirs, files in os.walk(tmp):
