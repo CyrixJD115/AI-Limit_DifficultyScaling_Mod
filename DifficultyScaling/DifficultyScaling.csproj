@@ -44,4 +44,26 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+
+  <!--
+    A Release build also makes the release zip: Proj/Release/DifficultyScaling_v<version>.zip, holding
+    only the DLL. The version is the one in the MelonInfo attribute of src/EasyMod.cs.
+    The config file is created by the mod on first launch, so it is never shipped.
+  -->
+  <PropertyGroup>
+    <ReleaseDir Condition="'$(ReleaseDir)' == ''">$(MSBuildProjectDirectory)/../../Release</ReleaseDir>
+  </PropertyGroup>
+  <Target Name="PackageRelease" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <ModVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/src/EasyMod.cs')), 'MelonInfo\([^,]+,\s*"[^"]+",\s*"([^"]+)"').Result('$1'))</ModVersion>
+      <ZipStage>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)release_zip</ZipStage>
+      <ZipFile>$(ReleaseDir)/DifficultyScaling_v$(ModVersion).zip</ZipFile>
+    </PropertyGroup>
+    <Error Condition="'$(ModVersion)' == ''" Text="No MelonInfo version found in src/EasyMod.cs" />
+    <RemoveDir Directories="$(ZipStage)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ZipStage)" />
+    <MakeDir Directories="$(ReleaseDir)" />
+    <ZipDirectory SourceDirectory="$(ZipStage)" DestinationFile="$(ZipFile)" Overwrite="true" />
+    <Message Importance="high" Text="Release zip: $([System.IO.Path]::GetFullPath('$(ZipFile)'))" />
+  </Target>
 </Project>

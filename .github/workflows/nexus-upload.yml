@@ -1,7 +1,7 @@
 name: Upload release to Nexus Mods
 
 # The mod can't be built here: it compiles against the game's Il2Cpp interop assemblies.
-# Releases are built locally (python3 release.py) and the zip is attached to a GitHub
+# Releases are built locally (dotnet build -c Release makes the zip) and attached to a GitHub
 # release. This workflow takes that zip and publishes it on Nexus Mods as the new version
 # of the mod's main file (the previous version is archived), sets the mod page's version,
 # and adds that version's entries from CHANGELOG.md to the Nexus changelog.
