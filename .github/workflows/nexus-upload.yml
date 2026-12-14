@@ -1,0 +1,97 @@
+name: Upload release to Nexus Mods
+
+# The mod can't be built here: it compiles against the game's Il2Cpp interop assemblies.
+# Releases are built locally (python3 release.py) and the zip is attached to a GitHub
+# release. This workflow takes that zip and publishes it as a new version of the mod's
+# main file on Nexus Mods (the previous version is archived).
+#
+# Runs by itself when a release is published, or by hand from the Actions tab
+# ("Run workflow", enter a tag such as v3.0.0) to upload an existing release.
+#
+# Needs the repository secret NEXUS_API_KEY: Settings > Secrets and variables > Actions.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to upload, e.g. v3.0.0"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-upload
+  cancel-in-progress: false
+
+jobs:
+  nexus:
+    runs-on: ubuntu-latest
+    env:
+      NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
+      NEXUS_API: https://api.nexusmods.com/v3
+      MOD_ID: "51"                 # Difficulty Scaling's mod id on Nexus Mods
+      FILE_GROUP_ID: "7488542"     # its main file's update group ("File ID" on the file page)
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the API key secret
+        run: |
+          if [ -z "$NEXUS_API_KEY" ]; then
+            echo "::error::The repository secret NEXUS_API_KEY is not set (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+
+      - name: Download the release zip
+        run: |
+          VERSION="${TAG#v}"
+          FILE="DifficultyScaling_v${VERSION}.zip"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$FILE"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "FILE=$FILE" >> "$GITHUB_ENV"
+
+      - name: Upload to Nexus Mods
+        run: |
+          set -euo pipefail
+          nexus() { curl -sS --fail-with-body -H "apikey: $NEXUS_API_KEY" -H "Accept: application/json" "$@"; }
+          SIZE=$(stat -c%s "$FILE")
+
+          echo "1. Create upload for $FILE ($SIZE bytes)"
+          CREATE=$(nexus -X POST "$NEXUS_API/uploads" -H "Content-Type: application/json" \
+            -d "$(jq -n --arg f "$FILE" --argjson s "$SIZE" --argjson m "$MOD_ID" --argjson g "$FILE_GROUP_ID" \
+                  '{filename: $f, size_bytes: $s, mod_id: $m, group_id: $g}')")
+          UPLOAD_ID=$(jq -r '.data.id // .id' <<<"$CREATE")
+          UPLOAD_ID_JSON=$(jq -c '.data.id // .id' <<<"$CREATE")   # keeps its JSON type (string or number)
+          URL=$(jq -r '.data.presigned_url // .presigned_url' <<<"$CREATE")
+          echo "::add-mask::$URL"
+          if [ -z "$UPLOAD_ID" ] || [ "$UPLOAD_ID" = "null" ] || [ "$URL" = "null" ]; then
+            echo "::error::Unexpected response: $(jq -c 'del(.. | .presigned_url?)' <<<"$CREATE")"; exit 1
+          fi
+
+          echo "2. Send the file"
+          curl -sS --fail-with-body -X PUT \
+            -H "Content-Type: application/octet-stream" \
+            -H "Content-Disposition: attachment; filename=\"$FILE\"" \
+            --data-binary "@$FILE" "$URL" >/dev/null
+
+          echo "3. Finalise"
+          nexus -X POST "$NEXUS_API/uploads/$UPLOAD_ID/finalise" >/dev/null
+
+          echo "4. Wait until Nexus has processed it"
+          for i in $(seq 1 60); do
+            STATE=$(nexus "$NEXUS_API/uploads/$UPLOAD_ID" | jq -r '.data.state // .state')
+            echo "   state: $STATE"
+            [ "$STATE" = "available" ] && break
+            [ "$i" = 60 ] && { echo "::error::Upload never became available"; exit 1; }
+            sleep 5
+          done
+
+          echo "5. Publish as the new version of the main file"
+          nexus -X POST "$NEXUS_API/mod-file-update-groups/$FILE_GROUP_ID/versions" -H "Content-Type: application/json" \
+            -d "$(jq -n --argjson u "$UPLOAD_ID_JSON" --arg v "$VERSION" \
+                  '{upload_id: $u, version: $v, name: ("DifficultyScaling v" + $v), file_category: "main", archive_existing_file: true}')" \
+            | jq -c '.data // .' 
+
+          echo "### Uploaded $FILE to Nexus Mods as DifficultyScaling v$VERSION" >> "$GITHUB_STEP_SUMMARY"
