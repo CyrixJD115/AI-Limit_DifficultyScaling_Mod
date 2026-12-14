@@ -2,13 +2,15 @@ name: Upload release to Nexus Mods
 
 # The mod can't be built here: it compiles against the game's Il2Cpp interop assemblies.
 # Releases are built locally (python3 release.py) and the zip is attached to a GitHub
-# release. This workflow takes that zip and publishes it as a new version of the mod's
-# main file on Nexus Mods (the previous version is archived).
+# release. This workflow takes that zip and publishes it on Nexus Mods as the new version
+# of the mod's main file (the previous version is archived), sets the mod page's version,
+# and adds that version's entries from CHANGELOG.md to the Nexus changelog.
 #
 # Runs by itself when a release is published, or by hand from the Actions tab
 # ("Run workflow", enter a tag such as v3.0.0) to upload an existing release.
 #
 # Needs the repository secret NEXUSMODS_API_KEY: Settings > Secrets and variables > Actions.
+# API reference: https://api.nexusmods.com/openapi.yaml (v3)
 
 on:
   release:
@@ -32,8 +34,8 @@ jobs:
     env:
       NEXUS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
       NEXUS_API: https://api.nexusmods.com/v3
-      MOD_ID: "51"                 # Difficulty Scaling's mod id on Nexus Mods
-      FILE_GROUP_ID: "7488542"     # its main file's update group ("File ID" on the file page)
+      MOD_ID: "32169305047091"     # "Unique Mod ID" of Difficulty Scaling
+      MOD_FILE_ID: "7488542"       # "File ID" (API) of its main file
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -44,11 +46,23 @@ jobs:
             exit 1
           fi
 
-      - name: Download the release zip
+      - name: Download the release zip and its changelog
         run: |
+          set -euo pipefail
           VERSION="${TAG#v}"
           FILE="DifficultyScaling_v${VERSION}.zip"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$FILE"
+
+          # This version's section of CHANGELOG.md (default branch), as plain text lines.
+          gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/CHANGELOG.md" > CHANGELOG.md || true
+          awk -v v="## v$VERSION" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md \
+            | sed -E 's/^[-*] +//; s/\*\*//g; s/\[([^]]*)\]\([^)]*\)/\1/g; s/`//g' | sed '/^\s*$/d' > changelog.txt || true
+          if [ ! -s changelog.txt ]; then
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
+              | sed -E 's/^#+ +//; s/^[-*] +//; s/\*\*//g; s/\[([^]]*)\]\([^)]*\)/\1/g; s/`//g' | sed '/^\s*$/d' > changelog.txt || true
+          fi
+          echo "Changelog for $VERSION:"; cat changelog.txt
+
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "FILE=$FILE" >> "$GITHUB_ENV"
 
@@ -56,24 +70,31 @@ jobs:
         run: |
           set -euo pipefail
           nexus() { curl -sS --fail-with-body -H "apikey: $NEXUS_API_KEY" -H "Accept: application/json" "$@"; }
+
+          echo "0. Check the mod file"
+          FILES=$(nexus "$NEXUS_API/mods/$MOD_ID/files")
+          jq -r '.data.mod_files[] | "   \(.id)  \(.name)  (\(.versions_count) versions)"' <<<"$FILES"
+          if ! jq -e --arg id "$MOD_FILE_ID" 'any(.data.mod_files[]; .id == $id)' <<<"$FILES" >/dev/null; then
+            echo "::error::Mod file $MOD_FILE_ID is not one of this mod's files (listed above). Update MOD_FILE_ID."
+            exit 1
+          fi
+
           SIZE=$(stat -c%s "$FILE")
+          MD5=$(md5sum "$FILE" | cut -d' ' -f1)
+          MD5_B64=$(openssl dgst -md5 -binary "$FILE" | base64)
 
           echo "1. Create upload for $FILE ($SIZE bytes)"
           CREATE=$(nexus -X POST "$NEXUS_API/uploads" -H "Content-Type: application/json" \
-            -d "$(jq -n --arg f "$FILE" --argjson s "$SIZE" --argjson m "$MOD_ID" --argjson g "$FILE_GROUP_ID" \
-                  '{filename: $f, size_bytes: $s, mod_id: $m, group_id: $g}')")
-          UPLOAD_ID=$(jq -r '.data.id // .id' <<<"$CREATE")
-          UPLOAD_ID_JSON=$(jq -c '.data.id // .id' <<<"$CREATE")   # keeps its JSON type (string or number)
-          URL=$(jq -r '.data.presigned_url // .presigned_url' <<<"$CREATE")
+            -d "$(jq -n --arg f "$FILE" --argjson s "$SIZE" --arg m "$MD5" '{filename: $f, size_bytes: $s, md5: $m}')")
+          UPLOAD_ID=$(jq -r '.data.id' <<<"$CREATE")
+          URL=$(jq -r '.data.presigned_url' <<<"$CREATE")
           echo "::add-mask::$URL"
-          if [ -z "$UPLOAD_ID" ] || [ "$UPLOAD_ID" = "null" ] || [ "$URL" = "null" ]; then
-            echo "::error::Unexpected response: $(jq -c 'del(.. | .presigned_url?)' <<<"$CREATE")"; exit 1
-          fi
 
           echo "2. Send the file"
           curl -sS --fail-with-body -X PUT \
             -H "Content-Type: application/octet-stream" \
             -H "Content-Disposition: attachment; filename=\"$FILE\"" \
+            -H "Content-MD5: $MD5_B64" \
             --data-binary "@$FILE" "$URL" >/dev/null
 
           echo "3. Finalise"
@@ -81,17 +102,27 @@ jobs:
 
           echo "4. Wait until Nexus has processed it"
           for i in $(seq 1 60); do
-            STATE=$(nexus "$NEXUS_API/uploads/$UPLOAD_ID" | jq -r '.data.state // .state')
+            STATE=$(nexus "$NEXUS_API/uploads/$UPLOAD_ID" | jq -r '.data.state')
             echo "   state: $STATE"
             [ "$STATE" = "available" ] && break
             [ "$i" = 60 ] && { echo "::error::Upload never became available"; exit 1; }
             sleep 5
           done
 
-          echo "5. Publish as the new version of the main file"
-          nexus -X POST "$NEXUS_API/mod-file-update-groups/$FILE_GROUP_ID/versions" -H "Content-Type: application/json" \
-            -d "$(jq -n --argjson u "$UPLOAD_ID_JSON" --arg v "$VERSION" \
-                  '{upload_id: $u, version: $v, name: ("DifficultyScaling v" + $v), file_category: "main", archive_existing_file: true}')" \
-            | jq -c '.data // .' 
+          echo "5. Publish it as the new version of the main file"
+          nexus -X POST "$NEXUS_API/mod-files/$MOD_FILE_ID/versions" -H "Content-Type: application/json" \
+            -d "$(jq -n --arg u "$UPLOAD_ID" --arg v "$VERSION" \
+                  '{upload_id: $u, version: $v, name: ("DifficultyScaling v" + $v), file_category: "main",
+                    archive_existing_file: true, update_mod_version: true}')" \
+            | jq -c '.data'
 
-          echo "### Uploaded $FILE to Nexus Mods as DifficultyScaling v$VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo "6. Changelog"
+          if [ -s changelog.txt ]; then
+            nexus -X POST "$NEXUS_API/mods/$MOD_ID/changelogs" -H "Content-Type: application/json" \
+              -d "$(jq -n --arg v "$VERSION" --rawfile c changelog.txt '{version: $v, changelog: $c}')" >/dev/null \
+              || echo "::warning::The file is published, but adding the changelog failed. Add it on the mod page."
+          else
+            echo "::warning::No changelog found for $VERSION."
+          fi
+
+          echo "### Published $FILE on Nexus Mods as DifficultyScaling v$VERSION" >> "$GITHUB_STEP_SUMMARY"
