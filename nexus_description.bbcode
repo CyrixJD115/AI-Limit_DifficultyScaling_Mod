@@ -1,68 +1,71 @@
-[center][url=https://github.com/CyrixJD115/AI-Limit_DifficultyScaling_Mod][img]https://github.com/CyrixJD115/AI-Limit_DifficultyScaling_Mod/raw/main/assets/ail_banner_1920x1080.jpg[/img][/url][/center]
+[center][img]https://github.com/CyrixJD115/AI-Limit_DifficultyScaling_Mod/raw/main/assets/ail_banner_1920x1080.jpg[/img][/center]
 
-[b]AI Limit - Difficulty Scaling[/b]
+[center][size=5][b]AI Limit - Difficulty Scaling[/b][/size]
 
-Difficulty scaling mod for AI Limit. Pick a preset or tune every value live from the game's own Settings menu.
+Make [b]AI Limit[/b] as easy or as hard as you want. Pick a difficulty preset, or fine-tune every value yourself, right from the game's own Settings menu.[/center]
 
-A MelonLoader mod for [b]AI Limit[/b] that lets you customize game difficulty through presets. Choose from 5 difficulty levels plus a custom preset. Scales monster stats, player stats, crystal drops, fall damage and NG+ enemies.
+[size=4][b]In-Game Settings[/b][/size]
 
-[b]Looking for Always Backstab, Blood Moon, Master Mode, Death Penalty, Hardcore Lives or the Enemy Randomizer?[/b] Up to v2.x they were part of this mod. From v3.0 they are their own mod, [b]AI Limit Reforge[/b], so Difficulty Scaling is only difficulty scaling. Both work together: install either or both. Reforge takes over your 2.x module settings and save data automatically.
+[center][img]https://github.com/CyrixJD115/AI-Limit_DifficultyScaling_Mod/raw/main/assets/settings_menu.jpg[/img][/center]
 
-[b]In-Game Menu[/b]
+Open [b]Settings[/b] from the title screen [b]or in the middle of gameplay[/b] and choose the [b]Difficulty Scaling[/b] tab. It works with mouse, keyboard and controller like every other tab, and the box at the bottom explains whatever row you have selected.
 
-Open [b]Settings[/b] (title screen or pause menu): there is a [b]Difficulty Scaling[/b] tab above Quit Game. It is a native page of the game's menu and works with mouse, keyboard and controller:
+[b]Every change applies instantly[/b], even mid-fight, and is saved automatically. So go ahead and experiment until you find the scaling that feels right for you. Boss too much right now? Turn it down, beat it, and turn it back up. Want more of a challenge? Crank it up.
 
-[list]
-[*][b]Difficulty Scaling[/b] - on/off (off = base game values)
-[*][b]Difficulty Preset[/b] - Story, Easy, Normal, Adept (base game), Hard, Custom
-[*][b]Enemy Damage / Defense, Player Damage / Defense / Max HP, Crystal Gain, Fall Tolerance, NG+ Enemy Boost[/b] - the multipliers
-[*][b]Debug Logging[/b]
-[/list]
+[quote]My number one rule: [b]play it fair.[/b] But of course, it's your game. Do what you want.[/quote]
 
-A box under the rows explains the selected row. Changes apply immediately (even mid-fight) and are saved automatically. Editing a built-in preset copies it into Custom first. The menu's Restore to Default Settings button resets the current preset.
-
-[b]v2.0.0 fixes[/b]
-[list]
-[*]No more dying to a knockdown hit with HP left when enemy damage is scaled
-[*]Player damage no longer scales scripted boss HP events; enemy damage no longer scales HP-cost spells or death planes
-[*]High defense multipliers can no longer make anyone immune; weaknesses shrink with more defense
-[*]Crystal multiplier re-applies live with correct rounding
-[/list]
-
-[b]Requirements[/b]
+[size=4][b]What You Can Change[/b][/size]
 
 [list]
-[*][url=https://melon-loader.com/]MelonLoader[/url] 0.7.3+ installed for AI Limit
+[*][b]Difficulty Scaling[/b] - master switch. Off = the normal game, whatever is set below
+[*][b]Difficulty Preset[/b] - Story, Easy, Normal, Adept (the base game), Hard or Custom
+[*][b]Enemy Damage[/b] - how hard enemies hit you
+[*][b]Enemy Defense[/b] - how much damage enemies shrug off
+[*][b]Player Damage[/b] - how hard you hit, including backstabs, executions and status effects
+[*][b]Player Defense[/b] - how much damage you shrug off
+[*][b]Player Max HP[/b] - your health (your bar keeps the same fill when you change it)
+[*][b]Crystal Gain[/b] - crystals dropped by enemies
+[*][b]Fall Tolerance[/b] - how far you can fall without dying
+[*][b]NG+ Enemy Boost[/b] - extra enemy damage and defense for every NG+ cycle
 [/list]
 
-[b]Steam Deck / Linux (Proton)[/b]
+Moving a slider while a preset is selected switches you to [b]Custom[/b], starting from that preset's values, so the built-in presets always stay the same. [b]Restore to Default Settings[/b] resets the current preset.
 
-If running on Steam Deck or Linux via Proton, set this launch option in Steam:
+[size=4][b]The Presets[/b][/size]
 
+[list]
+[*][b]Story[/b] - enemy damage 40%, enemy defense 40%, player damage 150%, player defense 120%, max HP 150%, crystals 150%, fall tolerance 150%
+[*][b]Easy[/b] - enemy damage 60%, enemy defense 60%, player damage 120%, player defense 120%, max HP 135%, crystals 130%, fall tolerance 135%
+[*][b]Normal[/b] - enemy damage 80%, enemy defense 85%, player damage 110%, player defense 110%, max HP 120%, crystals 115%, fall tolerance 120%
+[*][b]Adept[/b] - the base game: everything at 100%
+[*][b]Hard[/b] - enemy damage 120%, enemy defense 125%, player damage 90%, player defense 90%, max HP 90%, crystals 95%, fall tolerance 100%
+[/list]
+
+[size=4][b]Want More? AI Limit Reforge[/b][/size]
+
+Looking for [b]Always Backstab[/b], [b]Blood Moon[/b] or [b]Master Mode[/b]? Since v3.0 they live in their own mod, [url=https://github.com/CyrixJD115/AI-Limit_Reforge_Mod][b]AI Limit Reforge[/b][/url], along with Death Penalty, Hardcore Lives and the Enemy Randomizer. Use it together with Difficulty Scaling or on its own. It picks up your old settings automatically.
+
+[size=4][b]Installation[/b][/size]
+
+[list=1]
+[*]Install [url=https://melon-loader.com/]MelonLoader[/url] (0.7.3 or newer) for AI Limit.
+[*]Put [b]DifficultyScaling.dll[/b] in the game's [b]Mods[/b] folder.
+[*]Start the game and open [b]Settings > Difficulty Scaling[/b].
+[/list]
+
+[b]Steam Deck / Linux:[/b] in Steam, right-click AI Limit > Properties > General > Launch Options, and paste:
 [code]WINEDLLOVERRIDES="version=n,b" %command%[/code]
 
-Right-click AI Limit in Steam [b]→[/b] Properties [b]→[/b] General [b]→[/b] Launch Options, paste the command above.
+[b]Updating:[/b] just replace the DLL. Your settings are kept.
 
-[b]Installation[/b]
+[size=4][b]Config File (optional)[/b][/size]
 
-[list]
-[*]Download and install MelonLoader for AI Limit if you haven't already
-[*]Copy [b]DifficultyScaling.dll[/b] into your game's [b]Mods/[/b] folder
-[*]Launch the game once: the mod creates its single config file [b]UserData/DifficultyScaling.toml[/b]
-[/list]
-
-[b]Upgrading from v2.x:[/b] the gameplay modules moved to AI Limit Reforge. A copy of your 2.x config is kept as DifficultyScaling.v2.toml the first time this version saves it, for Reforge to take the module settings from.
-
-[b]Upgrading from v1.x:[/b] your old [b]Mods/DifficultyScaling_cfg/[/b] folder is imported automatically on first launch and renamed to DifficultyScaling_cfg.old (safe to delete).
-
-[b]How to Change Difficulty[/b]
-
-Use the in-game [b]Settings > Difficulty Scaling[/b] tab, or edit [b]UserData/DifficultyScaling.toml[/b] (hand edits are picked up while the game runs):
+Everything you set in-game is saved to [b]UserData/DifficultyScaling.toml[/b]. You can also edit it by hand; changes are picked up while the game is running.
 
 [code]difficulty = "normal"   # custom | story | easy | normal | adept | hard
-enabled = true          # false = base game values everywhere
+enabled = true          # false = the normal game
 
-[custom]                # values of the "custom" difficulty
+[custom]                # your Custom values (1.0 = 100%)
 monster_attack_multiplier = 1.0
 monster_defense_multiplier = 1.0
 player_attack_multiplier = 1.0
@@ -70,62 +73,28 @@ player_defense_multiplier = 1.0
 player_hp_multiplier = 1.0
 crystal_multiplier = 1.0
 fall_death_height_multiplier = 1.0
-ng_plus_step = 0.0
-[/code]
+ng_plus_step = 0.0      # 0.1 = +10% per NG+ cycle[/code]
 
-Moving a slider in-game while a built-in difficulty is selected copies it into Custom first, so the built-in presets never change.
-
-[b]Multi-User (Windows Only)[/b]
-
-If multiple people share the same PC, you can set per-user overrides in [b]DifficultyScaling.toml[/b]:
-
-[code]difficulty = "normal"
-
-[users]
+[b]Sharing a Windows PC?[/b] Give everyone their own difficulty:
+[code][users]
 Alice = "story"
 Bob = "hard"[/code]
 
-The mod detects the Windows username and loads that user's preset. Users not listed fall back to the default.
+[size=4][b]Found a Bug?[/b][/size]
 
-[b]Preset Values[/b]
+Turn on [b]Debug Logging[/b] in the Difficulty Scaling tab, play until it happens, and attach [b]UserData/DifficultyScaling.log[/b] to your report.
 
-[list]
-[*][b]Story[/b] — Monster Atk x0.4 | Monster Def x0.4 | Player Atk x1.5 | Player Def x1.2 | Player HP x1.5 | Crystal x1.5 | Fall Height x1.5
-[*][b]Easy[/b] — Monster Atk x0.6 | Monster Def x0.6 | Player Atk x1.2 | Player Def x1.2 | Player HP x1.35 | Crystal x1.3 | Fall Height x1.35
-[*][b]Normal[/b] — Monster Atk x0.8 | Monster Def x0.85 | Player Atk x1.1 | Player Def x1.1 | Player HP x1.2 | Crystal x1.15 | Fall Height x1.2
-[*][b]Adept[/b] — Monster Atk x1.0 | Monster Def x1.0 | Player Atk x1.0 | Player Def x1.0 | Player HP x1.0 | Crystal x1.0 | Fall Height x1.0
-[*][b]Hard[/b] — Monster Atk x1.2 | Monster Def x1.25 | Player Atk x0.9 | Player Def x0.9 | Player HP x0.9 | Crystal x0.95 | Fall Height x1.0
-[/list]
-
-All multipliers are relative to the base game. [b]Adept[/b] is identical to vanilla.
-
-[b]What Each Setting Does[/b]
+[size=4][b]Changelog[/b][/size]
 
 [list]
-[*][b]Monster Atk[/b] — multiplies damage enemies deal to you
-[*][b]Monster Def[/b] — multiplies enemy defense stats (damage reduction, resistances)
-[*][b]Player Atk[/b] — multiplies damage you deal to enemies
-[*][b]Player Def[/b] — multiplies your defense stats (damage reduction, resistances)
-[*][b]Player HP[/b] — multiplies your max HP
-[*][b]Crystal[/b] — multiplies crystal drops from enemies
-[*][b]Fall Height[/b] — higher survives longer falls (does not affect the 15-second void timer)
-[*][b]NG+ step[/b] — extra enemy damage and defense per NG+ cycle (0.1 = +10%), off by default
+[*][b]v3.0.0[/b] - Always Backstab, Blood Moon and Master Mode moved to their own mod, [url=https://github.com/CyrixJD115/AI-Limit_Reforge_Mod]AI Limit Reforge[/url] (which picks up your settings automatically). The Difficulty Scaling tab is a single page again. Works side by side with Reforge.
+[*][b]v2.0.0[/b] - Single config file, native Settings tab with live editing, modules, Blood Moon, Master Mode, merged AlwaysBackStab, knockdown-death fix and more.
+[*][b]v1.2.6[/b] - Fixed quoted names breaking Windows per-user difficulty settings.
+[*][b]v1.2.5[/b] - Fixed fall death height scaling.
+[*][b]v1.2.4[/b] - New config.toml with Windows multi-user support.
 [/list]
+Full changelog: [url=https://github.com/CyrixJD115/AI-Limit_DifficultyScaling_Mod/blob/main/CHANGELOG.md]CHANGELOG.md[/url]
 
-[b]Changelog[/b]
+[size=4][b]Source Code[/b][/size]
 
-[list]
-[*][b]v3.0.0[/b] — Always Backstab, Blood Moon and Master Mode moved to the new AI Limit Reforge mod (which takes over their settings and save data); the Settings tab is a single page again; the on/off switch is now [b]enabled[/b] at the top of the file; works side by side with Reforge.
-[*][b]v2.0.0[/b] — Single config file UserData/DifficultyScaling.toml (old folder imported automatically); native Difficulty Scaling tab with sections and row descriptions; modules; Blood Moon game mode; Master Mode regeneration; Elden Ring style backstab in the Settings menu with live editing; merged AlwaysBackStab; fixed knockdown deaths with HP left, scripted boss HP and self-damage being scaled, defense immunity and crystal re-apply; added NG+ enemy scaling.
-[*][b]v1.2.6[/b] — Fixed quoted TOML keys breaking Windows per-user difficulty overrides.
-[*][b]v1.2.5[/b] — Fixed fall death height scaling. Removed GetDeadHigh patch.
-[*][b]v1.2.4[/b] — Migrated to config.toml with Windows multi-user support.
-[/list]
-
-[b]Debug Logging[/b]
-
-Toggle [b]Debug Logging[/b] in the Difficulty Scaling tab, or set [b]debug = true[/b] in [b]DifficultyScaling.toml[/b], for verbose logging in the MelonLoader console. The mod also writes [b]UserData/DifficultyScaling.log[/b] each launch; attach it to bug reports.
-
-[b]Source Code[/b]
-
-Available on [url=https://github.com/CyrixJD115/AI-Limit_DifficultyScaling_Mod]GitHub[/url].
+On [url=https://github.com/CyrixJD115/AI-Limit_DifficultyScaling_Mod]GitHub[/url].
